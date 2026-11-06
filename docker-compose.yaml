@@ -1,0 +1,28 @@
+services:
+
+  postgres:
+    image: postgres
+    container_name: postgres_container
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    healthcheck:
+      test: [ "CMD", "pg_isready", "-q", "-U", "postgres" ]
+
+  flyway-init:
+    image: flyway/flyway
+    container_name: flyway_init_container
+    command:
+      - migrate
+      - -url=jdbc:postgresql://postgres:5432/postgres
+      - -configFiles=/flyway/init/flyway.toml
+      - -environment=init
+      - -environments.init.password=postgres
+      - -environments.init.user=postgres
+    volumes:
+      - ./flyway/init:/flyway/init
+    depends_on:
+      postgres:
+        condition: service_healthy
