@@ -1,9 +1,9 @@
--- DDL for the bronze-layer airport table.
-CREATE TABLE brnz.airport (
-    airport VARCHAR NOT NULL,
-    airportLabel VARCHAR NOT NULL,
-    country VARCHAR NOT NULL,
-    countryLabel VARCHAR NOT NULL,
-    iata VARCHAR NULL,
-    coords VARCHAR NULL
+-- DDL for the bronze-layer country table.
+-- Uses a single payload column to store the data to account for future schema evolution.
+CREATE TABLE brnz.airport_raw
+(
+    record_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    payload     JSONB       NOT NULL,
+    source      TEXT        NOT NULL DEFAULT 'wikidata',
+    inserted_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
