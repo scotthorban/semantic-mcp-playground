@@ -1,0 +1,8 @@
+[flyway]
+locations = ["filesystem:/flyway/init"]
+mixed = true
+
+[environments.init]
+user = "postgres"
+schemas = ["public"]
+displayName = "Postgres Database"
