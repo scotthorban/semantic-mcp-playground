@@ -9,4 +9,4 @@ This project adheres to [semantic versioning](https://semver.org/).
 
 - Initialise project. 
 - Add `docker-compose.yaml` with postgres container and flyway container. 
-- Add medallion schemas and bronze airport table creation to flyway schema migration. 
+- Add medallion schemas and bronze airport_raw & country_raw table creation to flyway schema migration. 
