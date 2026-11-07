@@ -1,4 +1,4 @@
--- DDL for the bronze-layer country table.
+-- DDL for the bronze-layer airport_raw table.
 -- Uses a single payload column to store the data to account for future schema evolution.
 CREATE TABLE brnz.airport_raw
 (
