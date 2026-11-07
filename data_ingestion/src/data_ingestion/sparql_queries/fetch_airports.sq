@@ -1,0 +1,26 @@
+# Prefixes are defined explicitly to adhere to generic SPARQL standards
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX bd: <http://www.bigdata.com/rdf#>
+
+# Fetch airports, their countries, IATA codes and co-ordinates
+SELECT
+  ?airport
+  ?airportLabel
+  ?countryLabel
+  ?iata
+  ?coords
+WHERE {
+  # Fetch country
+  ?airport wdt:P31 wd:Q1248784 ;
+           wdt:P17 ?country .
+
+  # Fetch IATA (3-digit airport code)
+  OPTIONAL { ?airport wdt:P238 ?iata. }
+
+  # Fetch co-ordinates
+  OPTIONAL { ?airport wdt:P625 ?coords. }
+
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+}
