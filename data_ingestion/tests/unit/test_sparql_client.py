@@ -29,7 +29,7 @@ class TestLoadQuery:
         query_path = tmp_path / "fetch_example.rq"
         query_path.write_text("SELECT * WHERE { ?s ?p ?o }", encoding="utf-8")
 
-        assert load_query(query_path) == "SELECT * WHERE { ?s ?p ?o }"
+        assert load_query(path=query_path) == "SELECT * WHERE { ?s ?p ?o }"
 
 
 class TestRunQuery:
@@ -41,7 +41,7 @@ class TestRunQuery:
         """A 200 response should be parsed into a SparqlResponse without retrying."""
         requests_mock.get(fast_settings.endpoint_url, json=SAMPLE_JSON)
 
-        response = run_query("SELECT ?continent WHERE { ... }", fast_settings)
+        response = run_query(query="SELECT ?continent WHERE { ... }", settings=fast_settings)
 
         assert response.head.vars == ["continent"]
         assert response.results.bindings[0]["continent"].value == "http://www.wikidata.org/entity/Q15"
@@ -53,7 +53,7 @@ class TestRunQuery:
         """The request should include the configured User-Agent header, per Wikidata's usage policy."""
         requests_mock.get(fast_settings.endpoint_url, json=SAMPLE_JSON)
 
-        run_query("SELECT ?continent WHERE { ... }", fast_settings)
+        run_query(query="SELECT ?continent WHERE { ... }", settings=fast_settings)
 
         assert requests_mock.last_request is not None
         assert requests_mock.last_request.headers["User-Agent"] == fast_settings.user_agent
@@ -70,7 +70,7 @@ class TestRunQuery:
             ],
         )
 
-        response = run_query("SELECT ?continent WHERE { ... }", fast_settings)
+        response = run_query(query="SELECT ?continent WHERE { ... }", settings=fast_settings)
 
         assert response.results.bindings[0]["continent"].value == "http://www.wikidata.org/entity/Q15"
         assert requests_mock.call_count == 2
@@ -82,7 +82,7 @@ class TestRunQuery:
         requests_mock.get(fast_settings.endpoint_url, status_code=503)
 
         with pytest.raises(requests.exceptions.HTTPError):
-            run_query("SELECT ?continent WHERE { ... }", fast_settings)
+            run_query(query="SELECT ?continent WHERE { ... }", settings=fast_settings)
 
         assert requests_mock.call_count == fast_settings.retry_attempts
 
@@ -100,7 +100,7 @@ class TestRunQuery:
         )
         requests_mock.get(fast_settings.endpoint_url, text=raw_body)
 
-        response = run_query("SELECT ?continent WHERE { ... }", fast_settings)
+        response = run_query(query="SELECT ?continent WHERE { ... }", settings=fast_settings)
 
         assert response.results.bindings[0]["continent"].value == "Weird\tLabel"
 
@@ -123,7 +123,7 @@ class TestRunQuery:
             ],
         )
 
-        response = run_query("SELECT ?continent WHERE { ... }", fast_settings)
+        response = run_query(query="SELECT ?continent WHERE { ... }", settings=fast_settings)
 
         assert response.results.bindings[0]["continent"].value == "http://www.wikidata.org/entity/Q15"
         assert requests_mock.call_count == 2
@@ -135,6 +135,6 @@ class TestRunQuery:
         requests_mock.get(fast_settings.endpoint_url, status_code=400)
 
         with pytest.raises(requests.exceptions.HTTPError):
-            run_query("SELECT ?continent WHERE { ... }", fast_settings)
+            run_query(query="SELECT ?continent WHERE { ... }", settings=fast_settings)
 
         assert requests_mock.call_count == 1

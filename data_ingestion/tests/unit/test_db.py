@@ -15,7 +15,7 @@ class TestBronzeTable:
 
     def test_builds_expected_columns_and_schema(self) -> None:
         """The factory should produce a Table with the standard bronze column layout."""
-        table = bronze_table("airport_raw")
+        table = bronze_table(name="airport_raw")
 
         assert table.name == "airport_raw"
         assert table.schema == BRONZE_SCHEMA
@@ -26,8 +26,8 @@ class TestBronzeTable:
 
     def test_different_tables_do_not_share_metadata_by_default(self) -> None:
         """Each call without an explicit MetaData should get its own, to avoid name clashes."""
-        first = bronze_table("airport_raw")
-        second = bronze_table("country_raw")
+        first = bronze_table(name="airport_raw")
+        second = bronze_table(name="country_raw")
 
         assert first.metadata is not second.metadata
 
@@ -39,7 +39,7 @@ class TestCreateDbEngine:
         """The engine's URL should be derived from the given DbSettings."""
         settings = DbSettings(host="db-host", port=5432, user="u", password="p", database="d")  # type: ignore[call-arg]  # noqa: S106
 
-        engine = create_db_engine(settings)
+        engine = create_db_engine(settings=settings)
 
         assert str(engine.url) == "postgresql+psycopg://u:***@db-host:5432/d"
 
@@ -57,18 +57,19 @@ class TestTruncateAndLoad:
     def test_truncates_then_bulk_inserts_rows(self) -> None:
         """A TRUNCATE should be issued first, followed by a single bulk INSERT of all rows."""
         mock_engine, mock_connection = self._mock_engine_and_connection()
-        table = bronze_table("continent_raw")
+        table = bronze_table(name="continent_raw")
         rows = [{"continent": "Africa"}, {"continent": "Asia"}]
 
-        inserted = truncate_and_load(mock_engine, table, rows, source="wikidata")
+        inserted = truncate_and_load(engine=mock_engine, table=table, rows=rows, source="wikidata")
 
         assert inserted == 2
         assert mock_connection.execute.call_count == 2
 
         truncate_call, insert_call = mock_connection.execute.call_args_list
-        assert "TRUNCATE TABLE brnz.continent_raw" in str(truncate_call.args[0])
+        assert "TRUNCATE TABLE brnz.continent_raw" in str(truncate_call.kwargs["statement"])
 
-        insert_statement, insert_params = insert_call.args
+        insert_statement = insert_call.kwargs["statement"]
+        insert_params = insert_call.kwargs["parameters"]
         assert insert_statement.table is table
         assert insert_params == [
             {"payload": {"continent": "Africa"}, "data_source": "wikidata"},
@@ -78,19 +79,19 @@ class TestTruncateAndLoad:
     def test_empty_rows_still_truncates_but_skips_insert(self) -> None:
         """Even with no rows to load, the table should still be truncated (reflecting zero rows)."""
         mock_engine, mock_connection = self._mock_engine_and_connection()
-        table = bronze_table("continent_raw")
+        table = bronze_table(name="continent_raw")
 
-        inserted = truncate_and_load(mock_engine, table, [], source="wikidata")
+        inserted = truncate_and_load(engine=mock_engine, table=table, rows=[], source="wikidata")
 
         assert inserted == 0
         assert mock_connection.execute.call_count == 1
-        assert "TRUNCATE TABLE brnz.continent_raw" in str(mock_connection.execute.call_args.args[0])
+        assert "TRUNCATE TABLE brnz.continent_raw" in str(mock_connection.execute.call_args.kwargs["statement"])
 
     def test_executes_within_a_single_transaction(self) -> None:
         """truncate_and_load should use engine.begin() so both statements commit atomically."""
         mock_engine, _mock_connection = self._mock_engine_and_connection()
-        table = bronze_table("continent_raw")
+        table = bronze_table(name="continent_raw")
 
-        truncate_and_load(mock_engine, table, [{"continent": "Europe"}], source="wikidata")
+        truncate_and_load(engine=mock_engine, table=table, rows=[{"continent": "Europe"}], source="wikidata")
 
         mock_engine.begin.assert_called_once()

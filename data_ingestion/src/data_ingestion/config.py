@@ -29,7 +29,7 @@ class DbSettings(BaseSettings):
     host: str = "localhost"
     port: int = 5432
     user: str = "postgres"
-    password: SecretStr = SecretStr("postgres")
+    password: SecretStr = SecretStr(secret_value="postgres")  # noqa: S106
     database: str = "postgres"
 
     @property

@@ -71,6 +71,12 @@ revision in `[tool.uv.sources]` in `pyproject.toml`). Use this logger, not `logg
   code; add new settings as fields on `DbSettings`/`WikidataSettings` instead.
 - **Docstrings**: Google-style, required on public modules/functions/classes (ruff's `D` rules are
   enabled except `D100`/`D104`). Match the style already used throughout (`Parameters:`/`Returns:`/`Raises:`).
+- **Keyword arguments**: prefer calling functions with keyword arguments (`foo(a=b)`) over
+  positional arguments (`foo(b)`) wherever possible, including for a function's first/only
+  argument. Only use a positional argument where the function genuinely won't work otherwise
+  (e.g. `*args`-style signatures, or third-party APIs that are positional-only). This applies to
+  calls into this package's own code and to calls into third-party/stdlib APIs that accept
+  keywords.
 - **Linting/formatting**: `ruff` with `select = ["ALL"]` minus the ignores listed in
   `pyproject.toml`. Line length 120, double quotes, 120-char lines, trailing commas kept. Run
   `uv run task lint` / `uv run task format` before considering a change done; don't hand-tune

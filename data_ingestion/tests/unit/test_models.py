@@ -30,7 +30,7 @@ class TestSparqlResponse:
 
     def test_parses_head_and_bindings(self) -> None:
         """The response should parse vars, URI values, and literal values with datatype/lang."""
-        response = SparqlResponse.model_validate(SAMPLE_RESPONSE_JSON)
+        response = SparqlResponse.model_validate(obj=SAMPLE_RESPONSE_JSON)
 
         assert response.head.vars == ["country", "countryLabel", "iso2", "continent"]
         assert len(response.results.bindings) == 2
@@ -43,7 +43,7 @@ class TestSparqlResponse:
 
     def test_missing_optional_variable_is_absent_from_binding(self) -> None:
         """A variable from an unmatched OPTIONAL clause should simply be absent from that binding."""
-        response = SparqlResponse.model_validate(SAMPLE_RESPONSE_JSON)
+        response = SparqlResponse.model_validate(obj=SAMPLE_RESPONSE_JSON)
 
         second = response.results.bindings[1]
         assert "continent" not in second
@@ -51,7 +51,7 @@ class TestSparqlResponse:
 
     def test_empty_bindings_list(self) -> None:
         """A query with no matching rows should parse into an empty bindings list, not raise."""
-        response = SparqlResponse.model_validate({"head": {"vars": ["x"]}, "results": {"bindings": []}})
+        response = SparqlResponse.model_validate(obj={"head": {"vars": ["x"]}, "results": {"bindings": []}})
 
         assert response.results.bindings == []
 
@@ -61,9 +61,9 @@ class TestFlattenBindings:
 
     def test_flattens_to_plain_string_values(self) -> None:
         """Each binding should be reduced to a flat dict of var -> raw string value."""
-        response = SparqlResponse.model_validate(SAMPLE_RESPONSE_JSON)
+        response = SparqlResponse.model_validate(obj=SAMPLE_RESPONSE_JSON)
 
-        rows = flatten_bindings(response.results.bindings)
+        rows = flatten_bindings(bindings=response.results.bindings)
 
         assert rows[0] == {
             "country": "http://www.wikidata.org/entity/Q142",
@@ -74,13 +74,13 @@ class TestFlattenBindings:
 
     def test_missing_optional_variable_flattens_to_none(self) -> None:
         """A variable absent from a binding (unmatched OPTIONAL) should flatten to None."""
-        response = SparqlResponse.model_validate(SAMPLE_RESPONSE_JSON)
+        response = SparqlResponse.model_validate(obj=SAMPLE_RESPONSE_JSON)
 
-        rows = flatten_bindings(response.results.bindings)
+        rows = flatten_bindings(bindings=response.results.bindings)
 
         assert rows[1]["continent"] is None
         assert rows[1]["country"] == "http://www.wikidata.org/entity/Q117"
 
     def test_empty_bindings_flattens_to_empty_list(self) -> None:
         """An empty bindings list should flatten to an empty list of rows."""
-        assert flatten_bindings([]) == []
+        assert flatten_bindings(bindings=[]) == []

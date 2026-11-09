@@ -62,14 +62,14 @@ def run_query(query: str, settings: WikidataSettings | None = None) -> SparqlRes
     settings = settings or WikidataSettings()
 
     @retry(
-        retry=retry_if_exception(_is_retryable_error),
-        stop=stop_after_attempt(settings.retry_attempts),
+        retry=retry_if_exception(predicate=_is_retryable_error),
+        stop=stop_after_attempt(max_attempt_number=settings.retry_attempts),
         wait=wait_exponential(multiplier=settings.retry_backoff_seconds),
         reraise=True,
     )
     def _execute() -> SparqlResponse:
         response = requests.get(
-            settings.endpoint_url,
+            url=settings.endpoint_url,
             params={"query": query, "format": "json"},
             headers={"User-Agent": settings.user_agent, "Accept": "application/sparql-results+json"},
             timeout=settings.timeout_seconds,
@@ -78,7 +78,7 @@ def run_query(query: str, settings: WikidataSettings | None = None) -> SparqlRes
         # Some Wikidata labels contain raw control characters (e.g. literal newlines) that are
         # technically invalid in strict JSON. requests/json's default strict parser rejects them,
         # so we parse leniently rather than failing on otherwise well-formed, large responses.
-        payload = json.loads(response.text, strict=False)
-        return SparqlResponse.model_validate(payload)
+        payload = json.loads(s=response.text, strict=False)
+        return SparqlResponse.model_validate(obj=payload)
 
     return _execute()

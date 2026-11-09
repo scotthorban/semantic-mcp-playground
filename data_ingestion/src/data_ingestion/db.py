@@ -27,7 +27,7 @@ def create_db_engine(settings: DbSettings | None = None) -> Engine:
         or externally hosted.
     """
     settings = settings or DbSettings()
-    return create_engine(settings.sqlalchemy_url)
+    return create_engine(url=settings.sqlalchemy_url)
 
 
 def bronze_table(name: str, schema: str = BRONZE_SCHEMA, metadata: MetaData | None = None) -> Table:
@@ -50,10 +50,10 @@ def bronze_table(name: str, schema: str = BRONZE_SCHEMA, metadata: MetaData | No
     return Table(
         name,
         metadata,
-        Column("record_id", BigInteger, primary_key=True),
-        Column("payload", JSONB, nullable=False),
-        Column("data_source", Text, nullable=False),
-        Column("inserted_at", TIMESTAMP(timezone=True), nullable=False, server_default=func.now()),
+        Column(name="record_id", type_=BigInteger, primary_key=True),
+        Column(name="payload", type_=JSONB, nullable=False),
+        Column(name="data_source", type_=Text, nullable=False),
+        Column(name="inserted_at", type_=TIMESTAMP(timezone=True), nullable=False, server_default=func.now()),
         schema=schema,
     )
 
@@ -74,14 +74,14 @@ def truncate_and_load(engine: Engine, table: Table, rows: Sequence[dict[str, Any
     qualified_name = f"{table.schema}.{table.name}" if table.schema else table.name
 
     with engine.begin() as connection:
-        connection.execute(text(f"TRUNCATE TABLE {qualified_name}"))
+        connection.execute(statement=text(text=f"TRUNCATE TABLE {qualified_name}"))
 
         if not rows:
             return 0
 
         connection.execute(
-            table.insert(),
-            [{"payload": row, "data_source": source} for row in rows],
+            statement=table.insert(),
+            parameters=[{"payload": row, "data_source": source} for row in rows],
         )
 
     return len(rows)

@@ -38,16 +38,16 @@ def run_fetch_pipeline(
         The number of rows loaded into the bronze table.
     """
     logger.info("Loading query from %s", query_path)
-    query = load_query(query_path)
+    query = load_query(path=query_path)
 
     logger.info("Querying Wikidata for table %s", table_name)
-    response = run_query(query, wikidata_settings)
-    rows = flatten_bindings(response.results.bindings)
+    response = run_query(query=query, settings=wikidata_settings)
+    rows = flatten_bindings(bindings=response.results.bindings)
     logger.info("Received %d row(s) from Wikidata", len(rows))
 
-    engine = create_db_engine(db_settings)
-    table = bronze_table(table_name)
-    inserted = truncate_and_load(engine, table, rows, source=source)
+    engine = create_db_engine(settings=db_settings)
+    table = bronze_table(name=table_name)
+    inserted = truncate_and_load(engine=engine, table=table, rows=rows, source=source)
     logger.info("Loaded %d row(s) into %s.%s", inserted, table.schema, table.name)
 
     return inserted
