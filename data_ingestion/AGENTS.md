@@ -77,15 +77,15 @@ revision in `[tool.uv.sources]` in `pyproject.toml`). Use this logger, not `logg
   style that ruff would otherwise fix.
 - **Type checking**: `ty` (`uv run task check-types`). Keep functions fully type-annotated —
   the existing code has no untyped public signatures.
-- **Tests**: `pytest` under `tests/unit/`, one test module per source module
-  (`test_<module>.py`). Coverage gate is 80% (`--cov-fail-under=80`); run via
+- **Tests**: `pytest` under `tests/unit/`, one test module per source module (`test_<module>.py`). Coverage gate is 80%
+  (`--cov-fail-under=80`); run via
   `uv run task unit` / `uv run task coverage`. `requests-mock` is the established way to stub
   HTTP calls to the SPARQL endpoint — don't hit the real Wikidata endpoint from tests.
 - **Test-file lint exceptions**: `tests/**` has relaxed ruff rules (`D`, magic values, asserts,
   private-member access all allowed) — keep new tests consistent with that, don't add docstrings
   to test functions purely to satisfy a lint rule disabled for tests.
-- **Commits**: conventional-commit messages are enforced by a pre-commit hook
-  (`conventional-pre-commit`). Use `type(scope): subject` form (`feat:`, `fix:`, `chore:`, etc.).
+- **Commits**: conventional-commit messages are enforced by a pre-commit hook (`conventional-pre-commit`). Use
+  `type(scope): subject` form (`feat:`, `fix:`, `chore:`, etc.).
 - **Secrets**: `detect-secrets` runs in pre-commit against `.secrets.baseline.json`
   (tests excluded). If a scan flags a new true secret, do not commit it; if it's a false
   positive, update the baseline via `uv run task audit-secrets`, don't hand-edit the baseline JSON.

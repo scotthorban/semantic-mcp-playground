@@ -1,6 +1,7 @@
 ## Flyway Sub-Project
 
 ### 1. Description
+
 SQL schema migrations for the project's Postgres database, applied with
 [Flyway](https://flywaydb.org/). Defines the medallion-architecture schemas (`brnz`, `slvr_l1`,
 `slvr_l2`, `gold`) and the bronze (`brnz`) tables that the `data_ingestion` package (see
@@ -21,14 +22,14 @@ order, on every `migrate`.
 
 Current migration history:
 
-| Version | Description |
-|---|---|
-| `V01` | Create the `brnz`, `slvr_l1`, `slvr_l2` and `gold` schemas |
-| `V02` | Create `brnz.airport_raw` |
-| `V03` | Create `brnz.country_raw` |
-| `V04` | Drop the `DEFAULT 'wikidata'` on the bronze `source` columns |
-| `V05` | Create `brnz.continent_raw` |
-| `V06` | Rename the bronze tables' `source` column to `data_source` |
+| Version | Description                                                  |
+|---------|--------------------------------------------------------------|
+| `V01`   | Create the `brnz`, `slvr_l1`, `slvr_l2` and `gold` schemas   |
+| `V02`   | Create `brnz.airport_raw`                                    |
+| `V03`   | Create `brnz.country_raw`                                    |
+| `V04`   | Drop the `DEFAULT 'wikidata'` on the bronze `source` columns |
+| `V05`   | Create `brnz.continent_raw`                                  |
+| `V06`   | Rename the bronze tables' `source` column to `data_source`   |
 
 Every bronze (`*_raw`) table shares the same column layout: an identity primary key, a JSONB
 `payload` column (so the source data's shape can evolve without a migration), a `data_source`

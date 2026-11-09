@@ -23,16 +23,16 @@ reads/writes tables defined here; it never creates or alters schema itself.
   version control.
 - `init/V<NN>__<Description>.sql` — one file per migration, applied in strictly increasing
   numeric order by Flyway, tracked via Flyway's own schema history table. Current history:
-  - `V01` — creates the four medallion schemas: `brnz`, `slvr_l1`, `slvr_l2`, `gold`.
-  - `V02`, `V03` — create `brnz.airport_raw` and `brnz.country_raw`, each with a `source TEXT
+    - `V01` — creates the four medallion schemas: `brnz`, `slvr_l1`, `slvr_l2`, `gold`.
+    - `V02`, `V03` — create `brnz.airport_raw` and `brnz.country_raw`, each with a `source TEXT
     NOT NULL DEFAULT 'wikidata'` column.
-  - `V04` — drops the `DEFAULT 'wikidata'` on those `source` columns, pushing the responsibility
-    for supplying the source onto the caller instead of the schema.
-  - `V05` — creates `brnz.continent_raw`, already without a default on `source` (i.e. new tables
-    should be created in their final shape when the pattern is already known, not replicate a
-    default that a later migration will just drop again).
-  - `V06` — renames `source` to `data_source` on all three bronze tables, because `source` is a
-    reserved-adjacent PostgreSQL keyword.
+    - `V04` — drops the `DEFAULT 'wikidata'` on those `source` columns, pushing the responsibility
+      for supplying the source onto the caller instead of the schema.
+    - `V05` — creates `brnz.continent_raw`, already without a default on `source` (i.e. new tables
+      should be created in their final shape when the pattern is already known, not replicate a
+      default that a later migration will just drop again).
+    - `V06` — renames `source` to `data_source` on all three bronze tables, because `source` is a
+      reserved-adjacent PostgreSQL keyword.
 
 ## The bronze table shape
 
@@ -40,7 +40,8 @@ Every `brnz.*_raw` table has exactly this shape, and `data_ingestion/src/data_in
 `bronze_table()` hard-codes this same shape in SQLAlchemy Core:
 
 ```sql
-record_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+record_id
+BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 payload     JSONB       NOT NULL,
 data_source TEXT        NOT NULL,
 inserted_at TIMESTAMPTZ NOT NULL DEFAULT now()
