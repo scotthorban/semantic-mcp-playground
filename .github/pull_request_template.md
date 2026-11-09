@@ -3,5 +3,5 @@
 
 ### Checklist
 - [ ] Tests created for new code?
-- [ ] `pyproject.toml` version incremented?
+- [ ] `VERSION` incremented?
 - [ ] `CHANGELOG.md` updated?
