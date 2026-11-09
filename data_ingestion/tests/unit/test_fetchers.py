@@ -28,7 +28,7 @@ class TestFetcherScripts:
         fetcher_module.main()
 
         mock_run_fetch_pipeline.assert_called_once_with(
-            fetcher_module.QUERY_PATH,
+            query_path=fetcher_module.QUERY_PATH,
             table_name=fetcher_module.TABLE_NAME,
             source=fetcher_module.SOURCE,
         )

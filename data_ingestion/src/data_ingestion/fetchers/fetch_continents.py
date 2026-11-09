@@ -11,7 +11,7 @@ SOURCE = "wikidata"
 
 def main() -> None:
     """Entry point: fetch continents from Wikidata and load them into brnz.continent_raw."""
-    run_fetch_pipeline(QUERY_PATH, table_name=TABLE_NAME, source=SOURCE)
+    run_fetch_pipeline(query_path=QUERY_PATH, table_name=TABLE_NAME, source=SOURCE)
 
 
 if __name__ == "__main__":
