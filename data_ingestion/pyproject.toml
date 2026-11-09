@@ -6,7 +6,26 @@ readme = "README.md"
 requires-python = ">=3.14.6"
 dependencies = [
     "common-py[utils, logger]",
+    "sqlalchemy>=2.0.36",
+    "psycopg[binary]>=3.2.3",
+    "pydantic>=2.9.2",
+    "pydantic-settings>=2.6.1",
+    "requests>=2.32.3",
+    "tenacity>=9.0.0",
 ]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/data_ingestion"]
+
+[project.scripts]
+fetch-airports = "data_ingestion.fetchers.fetch_airports:main"
+fetch-countries = "data_ingestion.fetchers.fetch_countries:main"
+fetch-continents = "data_ingestion.fetchers.fetch_continents:main"
+fetch-all = "data_ingestion.fetchers.fetch_all:main"
 
 [dependency-groups]
 dev = [
@@ -19,6 +38,7 @@ dev = [
     "anybadge>=1.14.0",
     "ruff>=0.14.6",
     "ty>=0.0.56",
+    "requests-mock>=1.12.1",
 ]
 
 [tool.uv.sources]

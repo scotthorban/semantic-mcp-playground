@@ -26,3 +26,17 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  data-ingestion:
+    build: ./data_ingestion
+    container_name: data_ingestion_container
+    command: [ "fetch-all" ]
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_DATABASE=postgres
+    depends_on:
+      flyway-init:
+        condition: service_completed_successfully
