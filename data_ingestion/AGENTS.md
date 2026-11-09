@@ -99,7 +99,9 @@ revision in `[tool.uv.sources]` in `pyproject.toml`). Use this logger, not `logg
   positive, update the baseline via `uv run task audit-secrets`, don't hand-edit the baseline JSON.
 - **Task runner**: prefer `uv run task <name>` over invoking the underlying tool directly (see
   `pyproject.toml`'s `[tool.taskipy.tasks]` for the full list: `unit`, `coverage`, `check-lint`,
-  `lint`, `check-format`, `format`, `check-types`, `badge`, and the aggregate `tests` task).
+  `lint`, `check-format`, `format`, `check-types`, `badge`, and the aggregate `tests` task). CI runs
+  `uv run task tests` on every pull request and before each release (`../.github/workflows/data-ingestion-tests.yaml`),
+  so keep that task passing.
 - **Docker image**: multi-stage build (`builder` resolves deps with `uv sync --frozen`, runtime
   stage copies only the built `.venv` and runs as a non-root `app` user). There is no default
   `CMD` — the console script to run (`fetch-airports`, `fetch-countries`, `fetch-continents`,

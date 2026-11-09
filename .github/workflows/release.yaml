@@ -12,8 +12,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/data-ingestion-tests.yaml
+
   release:
     name: Create tag and release
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository

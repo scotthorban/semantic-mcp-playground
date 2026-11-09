@@ -22,16 +22,16 @@ fetches reference data from Wikidata into the bronze layer.
   user-visible changes to any sub-project.
 - `.github/pull_request_template.md` — PR checklist: tests added, `VERSION` incremented,
   `CHANGELOG.md` updated. Treat these as required steps when opening a PR, not optional boilerplate.
-- `.github/workflows/` — `version-check.yaml` fails pull requests to `main` that do not increment
-  `VERSION`. `release.yaml` runs on pushes to `main` and creates the `v<VERSION>` tag and GitHub
-  release, unless that release already exists.
+- `.github/workflows/` — `data-ingestion-tests.yaml` runs `uv run task tests` for `data_ingestion/` on pull
+  requests, and `release.yaml` calls it on pushes to `main`. `version-check.yaml` fails pull
+  requests to `main` that do not increment `VERSION`. `release.yaml` creates the `v<VERSION>` tag
+  and GitHub release after the tests pass, unless that release already exists.
 - `.idea/` — JetBrains IDE project files. Not relevant to behavior; do not edit as part of feature work.
 - There is no top-level `pyproject.toml`; `data_ingestion` is the only Python sub-project and owns
   its own packaging/tooling config. Do not add shared root-level Python config without checking
   whether a second Python sub-project actually exists yet.
-- The workflows in `.github/workflows/` only cover versioning and releases. Don't assume CI runs
-  lint, tests, or builds; local task runners (see `data_ingestion/AGENTS.md`) remain the only
-  automated checks for those.
+- CI runs only the `data_ingestion` test task and the version checks. There are no lint, build,
+  or deploy workflows outside that task, so check those locally (see `data_ingestion/AGENTS.md`).
 
 ## Service topology (docker-compose.yaml)
 
