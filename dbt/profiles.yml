@@ -1,0 +1,16 @@
+# Connection settings read from the same DB_* environment variables as data_ingestion, with the
+# same defaults (the local Postgres container). Override the variables to target another database.
+semantic_mcp_playground:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: "{{ env_var('DB_HOST', 'localhost') }}"
+      port: "{{ env_var('DB_PORT', '5432') | as_number }}"
+      user: "{{ env_var('DB_USER', 'postgres') }}"
+      password: "{{ env_var('DB_PASSWORD', 'postgres') }}"
+      dbname: "{{ env_var('DB_DATABASE', 'postgres') }}"
+      # dbt requires a default schema. No models exist yet; this is the first schema dbt will
+      # write to once staging models are added. It is created by Flyway (V01), not by dbt.
+      schema: slvr_l1
+      threads: 4

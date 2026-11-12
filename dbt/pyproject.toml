@@ -1,0 +1,8 @@
+[project]
+name = "dbt"
+version = "0.1.0"
+description = "dbt project that transforms the semantic mcp playground bronze layer into the higher medallion layers."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "dbt-postgres==1.11.0",
+]
