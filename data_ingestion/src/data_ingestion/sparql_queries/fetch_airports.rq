@@ -1,0 +1,26 @@
+# Prefixes are defined explicitly to adhere to generic SPARQL standards
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+# Fetch airports, their labels, countries (as raw entity IDs), IATA codes and co-ordinates.
+SELECT
+  ?airport
+  ?airportLabel
+  ?country
+  ?iata
+  ?coords
+WHERE {
+  # Fetch country
+  ?airport wdt:P31 wd:Q1248784 ;
+           wdt:P17 ?country .
+
+  # Fetch English label directly, rather than via the (expensive at this scale) label service
+  OPTIONAL { ?airport rdfs:label ?airportLabel. FILTER(LANG(?airportLabel) = "en") }
+
+  # Fetch IATA (3-digit airport code)
+  OPTIONAL { ?airport wdt:P238 ?iata. }
+
+  # Fetch co-ordinates
+  OPTIONAL { ?airport wdt:P625 ?coords. }
+}

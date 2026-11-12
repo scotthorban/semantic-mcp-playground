@@ -26,7 +26,6 @@ cdk.out
 
 .coverage
 .DS_Store
-.python-version
 
 # Data files
 data/*

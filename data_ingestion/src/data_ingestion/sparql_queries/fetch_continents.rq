@@ -1,0 +1,36 @@
+# Prefixes are defined explicitly to adhere to generic SPARQL standards
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX bd: <http://www.bigdata.com/rdf#>
+
+SELECT
+  ?continent
+  ?continentLabel
+  ?area
+  ?population
+WHERE {
+  # Explicitly define the exact set of standard continents
+  VALUES ?continent {
+    wd:Q15   # Africa
+    wd:Q48   # Asia
+    wd:Q46   # Europe
+    wd:Q49   # North America
+    wd:Q18   # South America
+    wd:Q51   # Antarctica
+    wd:Q55643  # Oceania
+  }
+
+  # Total Area in km²
+  OPTIONAL { ?continent wdt:P2046 ?area . }
+
+  # Total Population (Preferred Rank)
+  OPTIONAL {
+    ?continent p:P1082 ?popStatement .
+    ?popStatement ps:P1082 ?population ;
+                  wikibase:rank wikibase:PreferredRank .
+  }
+
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+}

@@ -1,0 +1,14 @@
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.coverage
+reports
+docs
+tests
+.git
+.idea
+.secrets.baseline.json
+*.md
+!README.md

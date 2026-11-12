@@ -1,0 +1,54 @@
+# Prefixes are defined explicitly to adhere to generic SPARQL standards
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX p: <http://www.wikidata.org/prop/>
+PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX bd: <http://www.bigdata.com/rdf#>
+
+# Fetch countries, their ISO codes, aggregated areas and continent(s)
+SELECT
+  ?country
+  ?countryLabel
+  ?iso2
+  ?iso3
+  (SAMPLE(?area) AS ?area)
+  (SAMPLE(?latestPopulation) AS ?latestPopulation)
+  (GROUP_CONCAT(DISTINCT ?continentLabel; separator=", ") AS ?continentLabels)
+WHERE {
+  # Match either Sovereign State or Country
+  ?country wdt:P31/wdt:P279* wd:Q6256 .
+
+  # Exclude defunct / historical countries
+  FILTER NOT EXISTS { ?country wdt:P576 ?dissolutionDate . }
+
+  # Must have an assigned ISO-3166-1 alpha-2 code
+  ?country wdt:P297 ?iso2 .
+  OPTIONAL { ?country wdt:P298 ?iso3 . }
+
+  # Fetch Area
+  OPTIONAL {
+    ?country p:P2046 ?areaStatement .
+    ?areaStatement ps:P2046 ?area .
+  }
+
+  # Fetch Preferred Rank Population
+  OPTIONAL {
+    ?country p:P1082 ?popStatement .
+    ?popStatement ps:P1082 ?latestPopulation ;
+                  wikibase:rank wikibase:PreferredRank .
+  }
+
+  # Continents
+  OPTIONAL {
+    ?country wdt:P30 ?continent .
+    OPTIONAL {
+      ?continent rdfs:label ?continentLabel .
+      FILTER(LANG(?continentLabel) = "en")
+    }
+  }
+
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+}
+GROUP BY ?country ?countryLabel ?iso2 ?iso3

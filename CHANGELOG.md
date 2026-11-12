@@ -5,8 +5,19 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.2.0
+
+- Add a Python-based `data_ingestion` subproject containing data fetchers for continent, country
+  and airport data from wikidata. These fetchers load data into the tables in a specified database
+  defaulting to the local Postgres instance managed by docker compose.
+- Add `brnz.continent_raw` table and drop the `DEFAULT 'wikidata'` on the bronze `source` columns,
+  so the fetching process supplies the source explicitly.
+- Rename the bronze tables' `source` column to `data_source`, since `source` is a recognised (if
+  unreserved) PostgreSQL keyword.
+
 ## 0.1.0
 
-- Initialise project. 
-- Add `docker-compose.yaml` with postgres container and flyway container. 
-- Add medallion schemas and bronze airport_raw & country_raw table creation to flyway schema migration. 
+- Initialise project.
+- Add `docker-compose.yaml` with postgres container and flyway container.
+- Add medallion schemas and bronze airport_raw & country_raw table creation to flyway schema 
+  migration. 
