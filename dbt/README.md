@@ -54,6 +54,14 @@ there. It is only needed to install git-hosted dbt packages, which this project 
 
 ### 5. Viewing the docs and lineage
 
+With the stack running, the docs server can run in Docker, with no local uv install needed:
+
+```shell
+docker compose --profile docs up dbt-docs
+```
+
+Or, from `dbt/`, run it locally:
+
 ```shell
 uv run dbt docs generate         # writes target/catalog.json and target/manifest.json
 uv run dbt docs serve --port 8080

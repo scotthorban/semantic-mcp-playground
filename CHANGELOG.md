@@ -12,6 +12,8 @@ This project adheres to [semantic versioning](https://semver.org/).
   `inserted_at`.
 - Add a one-off `dbt` service to `docker-compose.yaml` that runs `dbt build` after `flyway-init`
   completes successfully.
+- Add an optional `dbt-docs` service to `docker-compose.yaml`, behind the `docs` profile. It
+  generates the dbt docs and serves them, including the lineage graph, on http://localhost:8080.
 
 ## 0.2.0
 
