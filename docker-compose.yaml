@@ -57,12 +57,9 @@ services:
       data-ingestion:
         condition: service_completed_successfully
 
-  # Optional: serves the dbt docs and lineage graph on http://localhost:8080. Only starts when the
-  # `docs` profile is enabled, e.g. `docker compose --profile docs up dbt-docs`.
   dbt-docs:
     build: ./dbt
     container_name: dbt_docs_container
-    profiles: [ "docs" ]
     entrypoint: [ "/bin/sh", "-c" ]
     command: [ "dbt docs generate && dbt docs serve --host 0.0.0.0 --port 8080" ]
     ports:
