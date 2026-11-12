@@ -7,7 +7,8 @@ Instructions for AI assistants working in this repository. For human-oriented do
 A fully local, Docker-Compose-managed data pipeline exploring how scraping, orchestration, data
 modelling, semantic layers, and MCP servers fit together. Currently implemented: a Postgres
 database with a Flyway-managed medallion schema, and a `data_ingestion` Python package that
-fetches reference data from Wikidata into the bronze layer.
+fetches reference data from Wikidata into the bronze layer, and a `dbt` project that declares the
+bronze tables as sources (transformations into the higher layers are still to come).
 
 ## Repository layout
 
@@ -16,6 +17,8 @@ fetches reference data from Wikidata into the bronze layer.
 - `flyway/` — SQL schema migrations for the Postgres database. See `flyway/AGENTS.md`.
 - `data_ingestion/` — Python package that fetches data from external sources (currently Wikidata
   via SPARQL) and loads it into the bronze layer. See `data_ingestion/AGENTS.md`.
+- `dbt/` — dbt project that reads the bronze layer and will transform it into the higher layers.
+  See `dbt/AGENTS.md`.
 - `VERSION` — the single repo-level version number (`MAJOR.MINOR.PATCH`, no prefix). It is the
   source of truth for Git tags and GitHub releases. See Versioning under Cross-cutting conventions.
 - `CHANGELOG.md` — Keep a Changelog format, semantic versioning. Update when making
@@ -27,11 +30,12 @@ fetches reference data from Wikidata into the bronze layer.
   requests to `main` that do not increment `VERSION`. `release.yaml` creates the `v<VERSION>` tag
   and GitHub release after the tests pass, unless that release already exists.
 - `.idea/` — JetBrains IDE project files. Not relevant to behavior; do not edit as part of feature work.
-- There is no top-level `pyproject.toml`; `data_ingestion` is the only Python sub-project and owns
-  its own packaging/tooling config. Do not add shared root-level Python config without checking
-  whether a second Python sub-project actually exists yet.
+- There is no top-level `pyproject.toml`; `data_ingestion` and `dbt` are separate Python
+  sub-projects that each own their packaging/tooling config. Do not add shared root-level Python
+  config.
 - CI runs only the `data_ingestion` test task and the version checks. There are no lint, build,
-  or deploy workflows outside that task, so check those locally (see `data_ingestion/AGENTS.md`).
+  or deploy workflows outside that task, and none for `dbt`, so check those locally (see
+  `data_ingestion/AGENTS.md` and `dbt/AGENTS.md`).
 
 ## Service topology (docker-compose.yaml)
 
@@ -45,6 +49,9 @@ Startup order, enforced via `depends_on`:
 3. `data-ingestion` — built from `data_ingestion/Dockerfile`, runs `fetch-all` once
    `flyway-init` has completed successfully. Connects to the `postgres` service using `DB_*`
    env vars set in the compose file.
+4. `dbt` — built from `dbt/Dockerfile`, runs `dbt build` once `flyway-init` has completed
+   successfully, using the same `DB_*` env vars. It depends on `flyway-init` only, not on
+   `data-ingestion`, so it may run before the bronze tables are populated.
 
 When adding a new service that reads or writes the database, depend on `flyway-init` completing
 successfully, not just on `postgres` being healthy, otherwise it may race the schema migrations.
@@ -52,13 +59,15 @@ successfully, not just on `postgres` being healthy, otherwise it may race the sc
 ## Medallion schema
 
 `flyway/init/V01__Create_schemas.sql` creates four schemas: `brnz` (bronze/raw), `slvr_l1`,
-`slvr_l2` (silver), and `gold`. Only `brnz` is populated today, by `data_ingestion`. If you add
+`slvr_l2` (silver), and `gold`. Only `brnz` is populated today, by `data_ingestion`. Flyway creates every table; dbt
+only reads
+from bronze and, in future, writes data into tables Flyway has created. If you add
 transformation logic that reads from `brnz` and writes to `slvr_l1`/`slvr_l2`/`gold`, add the
 corresponding migrations under `flyway/init/` and keep consuming the same naming convention.
 
 ## Cross-cutting conventions
 
-- **Changelog**: update `CHANGELOG.md` for any behavior change in `data_ingestion` or the schema,
+- **Changelog**: update `CHANGELOG.md` for any behaviour change in `data_ingestion` or the schema,
   following the existing Keep a Changelog / semver style already used in the file. Each release
   needs a `## <VERSION>` heading (for example `## 0.2.0`) that matches `VERSION`. The release
   workflow uses that section as the GitHub release notes and fails if it is missing or empty.

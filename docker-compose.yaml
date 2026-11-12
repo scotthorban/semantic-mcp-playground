@@ -40,3 +40,36 @@ services:
     depends_on:
       flyway-init:
         condition: service_completed_successfully
+
+  dbt:
+    build: ./dbt
+    container_name: dbt_container
+    command: [ "build" ]
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_DATABASE=postgres
+    depends_on:
+      flyway-init:
+        condition: service_completed_successfully
+      data-ingestion:
+        condition: service_completed_successfully
+
+  dbt-docs:
+    build: ./dbt
+    container_name: dbt_docs_container
+    entrypoint: [ "/bin/sh", "-c" ]
+    command: [ "dbt docs generate && dbt docs serve --host 0.0.0.0 --port 8080" ]
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_DATABASE=postgres
+    depends_on:
+      dbt:
+        condition: service_completed_successfully

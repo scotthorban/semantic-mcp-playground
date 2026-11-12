@@ -5,6 +5,16 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.3.0
+
+- Add a `dbt` subproject (dbt-postgres) that declares `brnz.airport_raw`, `brnz.country_raw` and
+  `brnz.continent_raw` as sources, with `not_null`/`unique` tests and a loose freshness check on
+  `inserted_at`.
+- Add a one-off `dbt` service to `docker-compose.yaml` that runs `dbt build` after `flyway-init`
+  completes successfully.
+- Add an optional `dbt-docs` service to `docker-compose.yaml`, behind the `docs` profile. It
+  generates the dbt docs and serves them, including the lineage graph, on http://localhost:8080.
+
 ## 0.2.0
 
 - Add a Python-based `data_ingestion` subproject containing data fetchers for continent, country

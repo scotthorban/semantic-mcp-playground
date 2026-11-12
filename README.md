@@ -10,13 +10,16 @@ Currently configured:
 - A `data_ingestion` package (see `data_ingestion/README.md`) that fetches airport, country and
   continent reference data from Wikidata via SPARQL and loads it into the bronze tables. It runs
   as part of `docker compose up`, after the Flyway migrations complete.
+- A `dbt` project (see `dbt/AGENTS.md`) that declares the bronze tables as sources and tests them.
+  It runs as a one-off `dbt build` service after the Flyway migrations complete. Transformations
+  into the silver and gold layers will be added later.
 
 ### 2. Local Run
 
 Services are invoked via Docker compose.
 
 ```shell
-# To start all services (postgres, flyway migrations, then data ingestion in sequence)
+# To start all services (postgres, flyway migrations, then data ingestion and dbt)
 docker compose up --build
 
 # To stop all services

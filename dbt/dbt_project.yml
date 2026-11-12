@@ -1,0 +1,14 @@
+name: semantic_mcp_playground
+version: "1.0.0"
+config-version: 2
+
+# Connection details live in profiles.yml (same directory) and come from DB_* environment
+# variables, matching data_ingestion.
+profile: semantic_mcp_playground
+
+model-paths: [ "models" ]
+target-path: "target"
+clean-targets: [ "target", "dbt_packages" ]
+
+flags:
+  send_anonymous_usage_stats: false
