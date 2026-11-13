@@ -19,8 +19,8 @@
 -- time, matching the same "timestamp at insert" semantics brnz's DEFAULT now() provides.
 SELECT
     record_id,
-    {{ extract_wikidata_id("payload->>'continent'") }} AS wikidata_id,
-    payload->>'continentLabel' AS name,
+    {{ extract_wikidata_id("payload->>'continent'") }} AS continent_id,
+    payload->>'continentLabel' AS continent_name,
     CAST(payload->>'area' AS NUMERIC) AS area,
     CAST(payload->>'population' AS NUMERIC) AS population,
     data_source,

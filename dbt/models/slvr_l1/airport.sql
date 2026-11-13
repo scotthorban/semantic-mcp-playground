@@ -16,9 +16,9 @@
 -- airport is slvr_l2 work. coordinates is likewise passed through as the raw WKT string.
 SELECT
     record_id,
-    {{ extract_wikidata_id("payload->>'airport'") }} AS wikidata_id,
-    payload->>'airportLabel' AS name,
-    {{ extract_wikidata_id("payload->>'country'") }} AS country_wikidata_id,
+    {{ extract_wikidata_id("payload->>'airport'") }} AS airport_id,
+    payload->>'airportLabel' AS airport_name,
+    {{ extract_wikidata_id("payload->>'country'") }} AS country_id,
     payload->>'iata' AS iata_code,
     payload->>'coords' AS coordinates,
     data_source,

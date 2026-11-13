@@ -10,11 +10,11 @@
 -- source row landed in brnz.
 CREATE TABLE slvr_l1.continent
 (
-    record_id   BIGINT PRIMARY KEY,
-    wikidata_id BIGINT      NOT NULL,
-    name        TEXT,
-    area        NUMERIC,
-    population  NUMERIC,
-    data_source TEXT        NOT NULL,
-    inserted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    record_id      BIGINT PRIMARY KEY,
+    continent_id   BIGINT      NOT NULL,
+    continent_name TEXT,
+    area           NUMERIC,
+    population     NUMERIC,
+    data_source    TEXT        NOT NULL,
+    inserted_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );

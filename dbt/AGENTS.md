@@ -43,7 +43,7 @@ first. Do not rely on dbt's default table/view materializations to create it.
 - One model per bronze table (`continent.sql`, `country.sql`, `airport.sql`), each extracting and
   type-casting that table's `payload` JSONB into typed columns, one `slvr_l1` row per bronze
   `record_id`. No deduplication and no further normalization (e.g. splitting WKT coordinates,
-  splitting `continent_labels`) happens here -- that's `slvr_l2` work.
+  splitting `continent_names`) happens here -- that's `slvr_l2` work.
 - **Tags**: every model is tagged `['slvr_l1', 'wikidata']` (via its `config()` block), matching
   the tagging convention `models/bronze/_sources.yml` already uses for the bronze source.
 - **Materialization**: every model is configured
@@ -83,6 +83,11 @@ first. Do not rely on dbt's default table/view materializations to create it.
 - **Versioning**: do not change the `version` in `pyproject.toml`. Releases are versioned at repo
   level in `../VERSION`.
 - **Tests**: use `data_tests:` (not the deprecated `tests:` key).
+- **Avoid reserved/ambiguous keywords for column aliases**: see "Identifier naming" under
+  `../AGENTS.md`'s Cross-cutting conventions. A model's `SELECT ... AS <alias>` has to match a
+  column name Flyway already created, so pick that name with the same care as a Flyway migration
+  — don't alias a column to `name`, `source`, `id`, `type`, `date`, or similar; use a
+  domain-specific name instead (e.g. `AS continent_name`, not `AS name`).
 - **Freshness**: bronze is loaded manually or on `docker compose up`, so the freshness threshold
   is a loose 30-day warning. It runs only on `dbt source freshness`, not on `dbt build`.
 - **Running locally**: from the repo root, `docker compose up --build dbt` starts Postgres, runs

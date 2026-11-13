@@ -78,6 +78,11 @@ type error).
 - **Schema naming**: use the existing medallion schemas (`brnz`, `slvr_l1`, `slvr_l2`, `gold`) for
   any new table; don't introduce a new top-level schema without a stated reason, and don't create
   tables in `public`.
+- **Avoid reserved/ambiguous keywords for identifiers**: see "Identifier naming" under
+  `../AGENTS.md`'s Cross-cutting conventions. Concretely for DDL here: don't name a column `name`,
+  `source`, `id`, `type`, `date`, or similar generic/keyword-adjacent words — use a
+  domain-specific name instead (e.g. `continent_name` not `name`, `data_source` not `source`,
+  `continent_id` not `id`), as every table from `V06` onward already does.
 - **Keep this in sync with the Python side**: if a migration changes a bronze table's column
   names or types, a matching change is almost certainly needed in
   `../data_ingestion/src/data_ingestion/db.py` (`bronze_table()`) — check `../data_ingestion/AGENTS.md`.

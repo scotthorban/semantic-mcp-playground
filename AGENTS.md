@@ -83,6 +83,20 @@ convention.
   CRLF.
 - **Local-first**: this project assumes a local Docker Compose stack. Don't add cloud-specific
   assumptions (hard-coded hostnames, managed-service SDKs, etc.) without being asked.
+- **Identifier naming**: avoid PostgreSQL reserved or built-in keywords when naming a table,
+  column, or SQL alias — including "non-reserved" ones that still collide with a built-in type or
+  function name (e.g. `name`, which is also a built-in Postgres type) or that read as generic SQL
+  vocabulary (e.g. `source`). These don't always error outright, but they can force unexpected
+  quoting, produce confusing error messages, or collide with tooling that assumes the word is a
+  keyword. Precedent in this repo: Flyway `V06` renamed the bronze tables' `source` column to
+  `data_source` for exactly this reason; the `slvr_l1` tables use `continent_name`/
+  `country_name`/`airport_name` instead of a bare `name`, and `continent_id`/`country_id`/
+  `airport_id` instead of a bare `id`. Prefer a short, descriptive, domain-specific name (e.g.
+  `<entity>_name`, `<entity>_id`) over a bare generic word for any new table, column, or query
+  alias — this applies to Flyway DDL (see `flyway/AGENTS.md`) and to dbt model column aliases
+  (see `dbt/AGENTS.md`) alike, since a dbt `SELECT ... AS <alias>` ultimately has to match a
+  column name Flyway already created. When in doubt, check the current PostgreSQL keyword list
+  (https://www.postgresql.org/docs/current/sql-keywords-appendix.html) before picking a name.
 
 ## Running the stack
 

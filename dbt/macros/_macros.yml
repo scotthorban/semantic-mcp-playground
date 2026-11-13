@@ -8,8 +8,9 @@ macros:
       followed by digits, which holds for the entity types this project fetches (airports,
       countries, continents). Returns NULL rather than raising if that assumption doesn't hold,
       since SUBSTRING on a non-matching pattern is NULL, not an error. Used by every model under
-      models/slvr_l1/ to derive wikidata_id (and, for airport, country_wikidata_id) from the raw
-      entity URI stored in a bronze payload.
+      models/slvr_l1/ to derive each table's business-key column (continent_id, country_id,
+      airport_id, and airport's country_id foreign reference) from the raw entity URI stored in a
+      bronze payload.
     arguments:
       - name: uri_column
         type: string
