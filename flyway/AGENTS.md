@@ -33,6 +33,11 @@ reads/writes tables defined here; it never creates or alters schema itself.
       default that a later migration will just drop again).
     - `V06` — renames `source` to `data_source` on all three bronze tables, because `source` is a
       reserved-adjacent PostgreSQL keyword.
+    - `V07`, `V08`, `V09` — create `slvr_l1.continent`, `slvr_l1.country` and `slvr_l1.airport`.
+      Unlike bronze, `record_id` here is a plain `BIGINT PRIMARY KEY`, not `GENERATED ALWAYS AS
+      IDENTITY`: dbt supplies the exact `record_id` of the source bronze row (1:1 lineage), rather
+      than Postgres generating an independent value. See `../dbt/AGENTS.md` for how these tables
+      are populated.
 
 ## The bronze table shape
 
@@ -56,7 +61,7 @@ type error).
 ## Standards and conventions
 
 - **File naming**: `V<NN>__<Description>.sql`, where `<NN>` is a zero-padded, strictly sequential
-  integer (`V01`, `V02`, ... `V06`, next is `V07`) and `<Description>` uses
+  integer (`V01`, `V02`, ... `V09`, next is `V10`) and `<Description>` uses
   `Underscore_Separated_Words` describing the change (e.g. `Create_brnz_country_table`,
   `Rename_brnz_source_columns_to_data_source`). Never reuse or renumber an existing version.
 - **Append-only history**: never edit a migration that has already been committed/applied.

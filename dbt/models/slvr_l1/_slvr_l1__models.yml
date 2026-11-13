@@ -1,0 +1,212 @@
+version: 2
+
+models:
+  - name: continent
+    description: >
+      Silver-l1 continent entities: brnz.continent_raw.payload flattened into typed columns, one
+      row per bronze record. No deduplication or further normalization — that happens in slvr_l2.
+    columns:
+      - name: record_id
+        description: Same value as the source brnz.continent_raw row's record_id (1:1 lineage).
+        data_tests:
+          - not_null
+          - unique
+      - name: wikidata_id
+        description: Numeric QID extracted from the continent's Wikidata entity URI.
+        data_tests:
+          - not_null
+      - name: name
+        description: English label of the continent.
+      - name: area
+        description: Total area in km², cast from the bronze payload's string value.
+      - name: population
+        description: Preferred-rank population, cast from the bronze payload's string value.
+      - name: data_source
+        description: Carried over from the bronze row's data_source column.
+        data_tests:
+          - not_null
+
+  - name: country
+    description: >
+      Silver-l1 country entities: brnz.country_raw.payload flattened into typed columns, one row
+      per bronze record. continent_labels is kept as the raw comma-separated string from the
+      payload -- splitting it into a proper relationship is slvr_l2 work.
+    columns:
+      - name: record_id
+        description: Same value as the source brnz.country_raw row's record_id (1:1 lineage).
+        data_tests:
+          - not_null
+          - unique
+      - name: wikidata_id
+        description: Numeric QID extracted from the country's Wikidata entity URI.
+        data_tests:
+          - not_null
+      - name: name
+        description: English label of the country.
+      - name: iso2
+        description: ISO-3166-1 alpha-2 code.
+        data_tests:
+          - not_null
+      - name: iso3
+        description: ISO-3166-1 alpha-3 code, where Wikidata has one.
+      - name: area
+        description: Area in km², cast from the bronze payload's string value.
+      - name: population
+        description: Preferred-rank population, cast from the bronze payload's string value.
+      - name: continent_labels
+        description: Raw comma-separated continent label string, as produced by the SPARQL query.
+      - name: data_source
+        description: Carried over from the bronze row's data_source column.
+        data_tests:
+          - not_null
+
+  - name: airport
+    description: >
+      Silver-l1 airport entities: brnz.airport_raw.payload flattened into typed columns, one row
+      per bronze record. No deduplication: brnz.airport_raw's SPARQL query has no GROUP BY, so a
+      wikidata_id may legitimately repeat if an airport has multiple IATA codes or coordinate
+      statements. coordinates is kept as the raw WKT string -- splitting it is slvr_l2 work.
+    columns:
+      - name: record_id
+        description: Same value as the source brnz.airport_raw row's record_id (1:1 lineage).
+        data_tests:
+          - not_null
+          - unique
+      - name: wikidata_id
+        description: >
+          Numeric QID extracted from the airport's Wikidata entity URI. Not unique: see the
+          model-level description for why a QID may repeat.
+        data_tests:
+          - not_null
+      - name: name
+        description: English label of the airport, where Wikidata has one.
+      - name: country_wikidata_id
+        description: Numeric QID extracted from the airport's country Wikidata entity URI.
+        data_tests:
+          - not_null
+      - name: iata_code
+        description: IATA (3-letter) airport code, where Wikidata has one.
+      - name: coordinates
+        description: Raw WKT point string ("Point(lon lat)"), as produced by the SPARQL query.
+      - name: data_source
+        description: Carried over from the bronze row's data_source column.
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: test_continent_flattens_payload
+    description: >
+      Verifies continent.sql extracts the QID, casts numeric fields, and passes through nulls for
+      unmatched OPTIONAL values (e.g. Antarctica's population) without erroring.
+    model: continent
+    given:
+      - input: source('brnz', 'continent_raw')
+        rows:
+          - record_id: 1
+            data_source: wikidata
+            payload: '{"continent": "http://www.wikidata.org/entity/Q15", "continentLabel": "Africa", "area": "30370000", "population": "1400000000"}'
+          - record_id: 2
+            data_source: wikidata
+            payload: '{"continent": "http://www.wikidata.org/entity/Q51", "continentLabel": "Antarctica", "area": "14000000", "population": null}'
+    expect:
+      rows:
+        - record_id: 1
+          wikidata_id: 15
+          name: "Africa"
+          area: 30370000
+          population: 1400000000
+          data_source: wikidata
+        - record_id: 2
+          wikidata_id: 51
+          name: "Antarctica"
+          area: 14000000
+          population: null
+          data_source: wikidata
+
+  - name: test_country_flattens_payload
+    description: >
+      Verifies country.sql extracts the QID, casts numeric fields, and preserves a null iso3 and
+      a multi-value continent_labels string without erroring.
+    model: country
+    given:
+      - input: source('brnz', 'country_raw')
+        rows:
+          - record_id: 1
+            data_source: wikidata
+            payload: '{"country": "http://www.wikidata.org/entity/Q183", "countryLabel": "Germany", "iso2": "DE", "iso3": "DEU", "area": "357022", "latestPopulation": "83000000", "continentLabels": "Europe"}'
+          - record_id: 2
+            data_source: wikidata
+            payload: '{"country": "http://www.wikidata.org/entity/Q902", "countryLabel": "Turkey", "iso2": "TR", "iso3": null, "area": "783562", "latestPopulation": "85000000", "continentLabels": "Europe, Asia"}'
+    expect:
+      rows:
+        - record_id: 1
+          wikidata_id: 183
+          name: "Germany"
+          iso2: "DE"
+          iso3: "DEU"
+          area: 357022
+          population: 83000000
+          continent_labels: "Europe"
+          data_source: wikidata
+        - record_id: 2
+          wikidata_id: 902
+          name: "Turkey"
+          iso2: "TR"
+          iso3: null
+          area: 783562
+          population: 85000000
+          continent_labels: "Europe, Asia"
+          data_source: wikidata
+
+  - name: test_airport_flattens_payload_without_deduping
+    description: >
+      Verifies airport.sql extracts both the airport's and its country's QID, preserves a null
+      name/iata_code/coordinates for unmatched OPTIONAL values, and -- critically -- keeps both
+      rows for an airport that appears twice in bronze (e.g. two coordinate statements) rather
+      than deduplicating on wikidata_id.
+    model: airport
+    given:
+      - input: source('brnz', 'airport_raw')
+        rows:
+          - record_id: 1
+            data_source: wikidata
+            payload: '{"airport": "http://www.wikidata.org/entity/Q8678", "airportLabel": "Heathrow Airport", "country": "http://www.wikidata.org/entity/Q145", "iata": "LHR", "coords": "Point(-0.4543 51.4700)"}'
+          - record_id: 2
+            data_source: wikidata
+            payload: '{"airport": "http://www.wikidata.org/entity/Q9890", "airportLabel": null, "country": "http://www.wikidata.org/entity/Q183", "iata": null, "coords": null}'
+          - record_id: 3
+            data_source: wikidata
+            payload: '{"airport": "http://www.wikidata.org/entity/Q844409", "airportLabel": "Example Airport", "country": "http://www.wikidata.org/entity/Q30", "iata": "AAA", "coords": "Point(1.0 2.0)"}'
+          - record_id: 4
+            data_source: wikidata
+            payload: '{"airport": "http://www.wikidata.org/entity/Q844409", "airportLabel": "Example Airport", "country": "http://www.wikidata.org/entity/Q30", "iata": "AAA", "coords": "Point(3.0 4.0)"}'
+    expect:
+      rows:
+        - record_id: 1
+          wikidata_id: 8678
+          name: "Heathrow Airport"
+          country_wikidata_id: 145
+          iata_code: "LHR"
+          coordinates: "Point(-0.4543 51.4700)"
+          data_source: wikidata
+        - record_id: 2
+          wikidata_id: 9890
+          name: null
+          country_wikidata_id: 183
+          iata_code: null
+          coordinates: null
+          data_source: wikidata
+        - record_id: 3
+          wikidata_id: 844409
+          name: "Example Airport"
+          country_wikidata_id: 30
+          iata_code: "AAA"
+          coordinates: "Point(1.0 2.0)"
+          data_source: wikidata
+        - record_id: 4
+          wikidata_id: 844409
+          name: "Example Airport"
+          country_wikidata_id: 30
+          iata_code: "AAA"
+          coordinates: "Point(3.0 4.0)"
+          data_source: wikidata

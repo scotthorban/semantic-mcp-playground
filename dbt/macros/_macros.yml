@@ -1,0 +1,18 @@
+version: 2
+
+macros:
+  - name: extract_wikidata_id
+    description: >
+      Extracts the numeric QID portion out of a Wikidata entity URI, e.g.
+      "http://www.wikidata.org/entity/Q148" -> 148 (BIGINT). Assumes the URI always ends in a "Q"
+      followed by digits, which holds for the entity types this project fetches (airports,
+      countries, continents). Returns NULL rather than raising if that assumption doesn't hold,
+      since SUBSTRING on a non-matching pattern is NULL, not an error. Used by every model under
+      models/slvr_l1/ to derive wikidata_id (and, for airport, country_wikidata_id) from the raw
+      entity URI stored in a bronze payload.
+    arguments:
+      - name: uri_column
+        type: string
+        description: >
+          A SQL expression evaluating to the full Wikidata entity URI string, e.g.
+          "payload->>'continent'".

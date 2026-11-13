@@ -5,10 +5,12 @@ sub-project fits into the wider repo see `../AGENTS.md`.
 
 ## Purpose
 
-The ELT/ETL layer of the pipeline. dbt reads from the bronze layer (`brnz`) and, in future work,
-transforms that data into the silver (`slvr_l1`, `slvr_l2`) and gold (`gold`) layers. dbt also
-owns lineage, through source and model declarations. Today the project only declares the bronze
-tables as sources and tests them; there are no models yet.
+The ELT/ETL layer of the pipeline. dbt reads from the bronze layer (`brnz`) and transforms that
+data into the silver (`slvr_l1`, `slvr_l2`) and gold (`gold`) layers. dbt also owns lineage,
+through source and model declarations. Today the project declares the bronze tables as sources
+and tests them, and has `models/slvr_l1/` models that flatten each bronze table's `payload`
+JSONB into typed `slvr_l1` columns (extraction/casting only -- no further normalization). There
+are no `slvr_l2`/`gold` models yet.
 
 ## Ownership boundary with Flyway
 
@@ -35,6 +37,42 @@ first. Do not rely on dbt's default table/view materializations to create it.
 
 1. Add the table via a Flyway migration (see `../flyway/AGENTS.md`).
 2. Add it under `tables:` in `models/bronze/_sources.yml`, reusing the `*bronze_columns` anchor.
+
+### `models/slvr_l1/` -- flattening bronze payloads
+
+- One model per bronze table (`continent.sql`, `country.sql`, `airport.sql`), each extracting and
+  type-casting that table's `payload` JSONB into typed columns, one `slvr_l1` row per bronze
+  `record_id`. No deduplication and no further normalization (e.g. splitting WKT coordinates,
+  splitting `continent_labels`) happens here -- that's `slvr_l2` work.
+- **Tags**: every model is tagged `['slvr_l1', 'wikidata']` (via its `config()` block), matching
+  the tagging convention `models/bronze/_sources.yml` already uses for the bronze source.
+- **Materialization**: every model is configured
+  `materialized='incremental', incremental_strategy='append', pre_hook='TRUNCATE TABLE {{ this }}'`.
+  This truncates and fully reloads the table on every run (mirroring bronze's own
+  truncate-and-reload behaviour) without dbt ever issuing `CREATE`/`DROP` against it, honouring
+  the ownership boundary above. **Never run `dbt build --full-refresh` (or `--full-refresh`
+  against these models specifically)** -- on an incremental model, `--full-refresh` makes dbt
+  attempt to rebuild the relation from scratch, which both violates "dbt never creates schema
+  objects" and will fail outright since Flyway, not dbt, owns the table's definition.
+- **`inserted_at`**: each `slvr_l1` table has `inserted_at TIMESTAMPTZ NOT NULL DEFAULT now()` in
+  its Flyway DDL, but every model also selects `now() AS inserted_at` explicitly. This is required
+  because dbt's incremental `append` strategy builds its `INSERT` column list from the *existing
+  target table's* columns (via `adapter.get_columns_in_relation`), not just the columns the model
+  selects -- relying on the table's own `DEFAULT` silently breaks the insert with a "column does
+  not exist" error against the temp relation. The explicit `now()` gives the same "timestamp at
+  slvr_l1 load time" semantics the `DEFAULT` would have provided.
+- **`record_id`**: carried through unchanged from the source bronze row and used as the primary
+  key, giving 1:1 lineage back to `brnz`. It is a plain `BIGINT PRIMARY KEY` in the Flyway DDL,
+  not `GENERATED ALWAYS AS IDENTITY` -- dbt supplies the value, Postgres doesn't generate one.
+- **Wikidata ID extraction**: `macros/extract_wikidata_id.sql` pulls the numeric QID off the end
+  of a Wikidata entity URI (e.g. `.../Q148` -> `148`, cast to `BIGINT`). Reuse this macro for any
+  new URI-typed payload field rather than duplicating the regex. Its dbt-docs description and
+  argument docs live in `macros/_macros.yml`, not the macro's inline Jinja comment -- dbt docs
+  only renders macro descriptions from a `macros:` properties file.
+- **Adding a new `slvr_l1` table**: add the Flyway migration first (see `../flyway/AGENTS.md`),
+  then add the model under `models/slvr_l1/`, schema/column docs plus `data_tests:` and a
+  `unit_tests:` block in `models/slvr_l1/_slvr_l1__models.yml` covering at least one row with
+  nulled-out `OPTIONAL` fields.
 
 ## Standards and conventions
 

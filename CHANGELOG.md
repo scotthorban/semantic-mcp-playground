@@ -5,6 +5,20 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.4.0
+
+- Add Flyway migrations `V07`–`V09` creating `slvr_l1.continent`, `slvr_l1.country` and
+  `slvr_l1.airport`, each with a plain `record_id BIGINT PRIMARY KEY` carrying 1:1 lineage back to
+  the corresponding bronze row (not an independently generated identity).
+- Add `dbt` models under `models/slvr_l1/` (`continent.sql`, `country.sql`, `airport.sql`) that
+  flatten and type-cast each bronze table's `payload` JSONB into typed `slvr_l1` columns, extracting
+  numeric Wikidata QIDs out of entity URIs via the new `extract_wikidata_id` macro. No
+  deduplication or further normalization (e.g. splitting WKT coordinates) — that's `slvr_l2` work.
+  Models use an incremental `append` strategy with a `pre_hook` `TRUNCATE`, so dbt never issues
+  `CREATE`/`DROP` against tables Flyway owns.
+- Add `not_null`/`unique` schema tests and dbt unit tests for all three new models, tagged
+  `slvr_l1`/`wikidata`, and document the `extract_wikidata_id` macro for `dbt docs`.
+
 ## 0.3.0
 
 - Add a `dbt` subproject (dbt-postgres) that declares `brnz.airport_raw`, `brnz.country_raw` and
