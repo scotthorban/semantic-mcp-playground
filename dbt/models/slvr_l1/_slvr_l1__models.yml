@@ -113,15 +113,15 @@ unit_tests:
         - record_id: 1
           continent_id: 15
           continent_name: "Africa"
-          area: 30370000
-          population: 1400000000
-          data_source: wikidata
+          area: 30_370_000
+          population: 1_400_000_000
+          data_source: "wikidata"
         - record_id: 2
           continent_id: 51
           continent_name: "Antarctica"
-          area: 14000000
+          area: 14_000_000
           population: null
-          data_source: wikidata
+          data_source: "wikidata"
 
   - name: test_country_flattens_payload
     description: >
@@ -144,19 +144,19 @@ unit_tests:
           country_name: "Germany"
           iso2: "DE"
           iso3: "DEU"
-          area: 357022
-          population: 83000000
+          area: 357_022
+          population: 83_000_000
           continent_names: "Europe"
-          data_source: wikidata
+          data_source: "wikidata"
         - record_id: 2
           country_id: 902
           country_name: "Turkey"
           iso2: "TR"
           iso3: null
-          area: 783562
-          population: 85000000
+          area: 783_562
+          population: 85_000_000
           continent_names: "Europe, Asia"
-          data_source: wikidata
+          data_source: "wikidata"
 
   - name: test_airport_flattens_payload_without_deduping
     description: >
@@ -188,25 +188,25 @@ unit_tests:
           country_id: 145
           iata_code: "LHR"
           coordinates: "Point(-0.4543 51.4700)"
-          data_source: wikidata
+          data_source: "wikidata"
         - record_id: 2
           airport_id: 9890
           airport_name: null
           country_id: 183
           iata_code: null
           coordinates: null
-          data_source: wikidata
+          data_source: "wikidata"
         - record_id: 3
-          airport_id: 844409
+          airport_id: 844_409
           airport_name: "Example Airport"
           country_id: 30
           iata_code: "AAA"
           coordinates: "Point(1.0 2.0)"
-          data_source: wikidata
+          data_source: "wikidata"
         - record_id: 4
-          airport_id: 844409
+          airport_id: 844_409
           airport_name: "Example Airport"
           country_id: 30
           iata_code: "AAA"
           coordinates: "Point(3.0 4.0)"
-          data_source: wikidata
+          data_source: "wikidata"

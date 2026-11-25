@@ -83,6 +83,19 @@ first. Do not rely on dbt's default table/view materializations to create it.
 - **Versioning**: do not change the `version` in `pyproject.toml`. Releases are versioned at repo
   level in `../VERSION`.
 - **Tests**: use `data_tests:` (not the deprecated `tests:` key).
+- **Unit test `expect:` fixture formatting** (`models/slvr_l1/_slvr_l1__models.yml` and any future
+  `unit_tests:` blocks): within `expect: rows:` only —
+  - Add `_` thousands separators to large integer literals (e.g. `population: 1_400_000_000`,
+    `area: 357_022`) for readability. YAML strips underscores before parsing, so this is purely
+    cosmetic and never changes the parsed value — verified with PyYAML (what dbt uses here; there
+    is no `ruamel.yaml` in this project's venv). Don't apply this to opaque identifiers
+    (`record_id`, `*_id` QIDs) — grouping digits only helps with quantities, not IDs.
+  - Quote every string scalar (e.g. `data_source: "wikidata"`, not `data_source: wikidata`), even
+    though YAML doesn't require it, so that strings and unquoted numeric/null/boolean literals
+    stay visually distinct at a glance.
+  - Leave `given:` fixture rows alone: the `payload` field there is a quoted JSON string standing
+    in for a real Wikidata/SPARQL response, and SPARQL never emits underscore-grouped numbers, so
+    reformatting it for readability would reduce its fidelity to real bronze data.
 - **Avoid reserved/ambiguous keywords for column aliases**: see "Identifier naming" under
   `../AGENTS.md`'s Cross-cutting conventions. A model's `SELECT ... AS <alias>` has to match a
   column name Flyway already created, so pick that name with the same care as a Flyway migration
