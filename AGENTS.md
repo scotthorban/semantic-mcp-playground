@@ -8,7 +8,8 @@ A fully local, Docker-Compose-managed data pipeline exploring how scraping, orch
 modelling, semantic layers, and MCP servers fit together. Currently implemented: a Postgres
 database with a Flyway-managed medallion schema, and a `data_ingestion` Python package that
 fetches reference data from Wikidata into the bronze layer, and a `dbt` project that declares the
-bronze tables as sources (transformations into the higher layers are still to come).
+bronze tables as sources and transforms them into the `slvr_l1` silver layer (transformations into
+`slvr_l2`/`gold` are still to come).
 
 ## Repository layout
 
@@ -17,8 +18,8 @@ bronze tables as sources (transformations into the higher layers are still to co
 - `flyway/` — SQL schema migrations for the Postgres database. See `flyway/AGENTS.md`.
 - `data_ingestion/` — Python package that fetches data from external sources (currently Wikidata
   via SPARQL) and loads it into the bronze layer. See `data_ingestion/AGENTS.md`.
-- `dbt/` — dbt project that reads the bronze layer and will transform it into the higher layers.
-  See `dbt/AGENTS.md`.
+- `dbt/` — dbt project that reads the bronze layer and transforms it into the silver (`slvr_l1`)
+  layer, with `slvr_l2`/`gold` still to come. See `dbt/AGENTS.md`.
 - `VERSION` — the single repo-level version number (`MAJOR.MINOR.PATCH`, no prefix). It is the
   source of truth for Git tags and GitHub releases. See Versioning under Cross-cutting conventions.
 - `CHANGELOG.md` — Keep a Changelog format, semantic versioning. Update when making
@@ -49,9 +50,8 @@ Startup order, enforced via `depends_on`:
 3. `data-ingestion` — built from `data_ingestion/Dockerfile`, runs `fetch-all` once
    `flyway-init` has completed successfully. Connects to the `postgres` service using `DB_*`
    env vars set in the compose file.
-4. `dbt` — built from `dbt/Dockerfile`, runs `dbt build` once `flyway-init` has completed
-   successfully, using the same `DB_*` env vars. It depends on `flyway-init` only, not on
-   `data-ingestion`, so it may run before the bronze tables are populated.
+4. `dbt` — built from `dbt/Dockerfile`, runs `dbt build` once both `flyway-init` and
+   `data-ingestion` have completed successfully, using the same `DB_*` env vars.
 
 When adding a new service that reads or writes the database, depend on `flyway-init` completing
 successfully, not just on `postgres` being healthy, otherwise it may race the schema migrations.
@@ -59,11 +59,15 @@ successfully, not just on `postgres` being healthy, otherwise it may race the sc
 ## Medallion schema
 
 `flyway/init/V01__Create_schemas.sql` creates four schemas: `brnz` (bronze/raw), `slvr_l1`,
-`slvr_l2` (silver), and `gold`. Only `brnz` is populated today, by `data_ingestion`. Flyway creates every table; dbt
-only reads
-from bronze and, in future, writes data into tables Flyway has created. If you add
-transformation logic that reads from `brnz` and writes to `slvr_l1`/`slvr_l2`/`gold`, add the
-corresponding migrations under `flyway/init/` and keep consuming the same naming convention.
+`slvr_l2` (silver), and `gold`. `brnz` is populated by `data_ingestion`. `slvr_l1` now has
+`continent`, `country` and `airport` tables, created by Flyway (`V07`–`V09`) and populated by dbt
+models under `dbt/models/slvr_l1/` that flatten and type-cast each corresponding bronze table's
+`payload` JSONB (extraction/casting only — further normalization, e.g. splitting WKT coordinates,
+is `slvr_l2` work). `slvr_l2` and `gold` are not yet populated. Flyway creates every table; dbt
+only reads from bronze and silver and writes data into tables Flyway has created. If you add
+transformation logic that reads from `brnz`/`slvr_l1` and writes to `slvr_l1`/`slvr_l2`/`gold`,
+add the corresponding migrations under `flyway/init/` and keep consuming the same naming
+convention.
 
 ## Cross-cutting conventions
 
@@ -79,6 +83,20 @@ corresponding migrations under `flyway/init/` and keep consuming the same naming
   CRLF.
 - **Local-first**: this project assumes a local Docker Compose stack. Don't add cloud-specific
   assumptions (hard-coded hostnames, managed-service SDKs, etc.) without being asked.
+- **Identifier naming**: avoid PostgreSQL reserved or built-in keywords when naming a table,
+  column, or SQL alias — including "non-reserved" ones that still collide with a built-in type or
+  function name (e.g. `name`, which is also a built-in Postgres type) or that read as generic SQL
+  vocabulary (e.g. `source`). These don't always error outright, but they can force unexpected
+  quoting, produce confusing error messages, or collide with tooling that assumes the word is a
+  keyword. Precedent in this repo: Flyway `V06` renamed the bronze tables' `source` column to
+  `data_source` for exactly this reason; the `slvr_l1` tables use `continent_name`/
+  `country_name`/`airport_name` instead of a bare `name`, and `continent_id`/`country_id`/
+  `airport_id` instead of a bare `id`. Prefer a short, descriptive, domain-specific name (e.g.
+  `<entity>_name`, `<entity>_id`) over a bare generic word for any new table, column, or query
+  alias — this applies to Flyway DDL (see `flyway/AGENTS.md`) and to dbt model column aliases
+  (see `dbt/AGENTS.md`) alike, since a dbt `SELECT ... AS <alias>` ultimately has to match a
+  column name Flyway already created. When in doubt, check the current PostgreSQL keyword list
+  (https://www.postgresql.org/docs/current/sql-keywords-appendix.html) before picking a name.
 
 ## Running the stack
 
