@@ -1,0 +1,128 @@
+version: 2
+
+models:
+  - name: slvr_l2_airport
+    description: >
+      Silver-l2 airport entities: one row per airport_id, deduplicated from slvr_l1_airport's
+      multiple bronze-derived rows (varying IATA codes/coordinate precision) by keeping the
+      row with the least precise coordinate statement (shortest WKT string), breaking ties by
+      the lowest record_id. coordinates' raw WKT "Point(lon lat)" string is split into typed
+      longitude/latitude columns. Model name is layer-prefixed and aliased back to the plain
+      "airport" relation name in the slvr_l2 schema -- see dbt/AGENTS.md's "Layer-prefixed model
+      naming" section.
+    columns:
+      - name: airport_id
+        description: >
+          Numeric QID extracted from the airport's Wikidata entity URI. Unique here (unlike
+          slvr_l1_airport): one row per airport after deduplication.
+        data_tests:
+          - not_null
+          - unique
+      - name: airport_name
+        description: >
+          English label of the airport. Always populated: fetch_airports.rq requires an English
+          label at the SPARQL source, so an airport without one never reaches this table.
+        data_tests:
+          - not_null
+      - name: country_id
+        description: Numeric QID extracted from the airport's country Wikidata entity URI.
+        data_tests:
+          - not_null
+      - name: iata_code
+        description: IATA (3-letter) airport code, where Wikidata has one.
+      - name: longitude
+        description: >
+          Longitude in decimal degrees, parsed from the chosen WKT "Point(lon lat)" string. Null
+          if the airport has no coordinate statement. Range-checked at the database level too
+          (slvr_l2.airport's CHECK constraint, Flyway V10).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -180
+                max_value: 180
+                inclusive: true
+      - name: latitude
+        description: >
+          Latitude in decimal degrees, parsed from the chosen WKT "Point(lon lat)" string. Null
+          if the airport has no coordinate statement. Range-checked at the database level too
+          (slvr_l2.airport's CHECK constraint, Flyway V10).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -90
+                max_value: 90
+                inclusive: true
+      - name: data_source
+        description: Carried over from the winning slvr_l1_airport row's data_source column.
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: test_slvr_l2_airport_dedupes_and_splits_coordinates
+    description: >
+      Verifies slvr_l2_airport picks the least-precise coordinate statement per airport_id
+      (shortest WKT string), breaks ties deterministically by the lowest record_id, splits
+      longitude/latitude correctly (including negative values), and passes through a row with
+      null coordinates untouched (null longitude/latitude, row still present).
+    model: slvr_l2_airport
+    given:
+      - input: ref('slvr_l1_airport')
+        rows:
+          - record_id: 1
+            airport_id: 8678
+            airport_name: "Heathrow Airport"
+            country_id: 145
+            iata_code: "LHR"
+            coordinates: "Point(-0.454295 51.470020)"
+            data_source: "wikidata"
+          - record_id: 2
+            airport_id: 8678
+            airport_name: "Heathrow Airport"
+            country_id: 145
+            iata_code: "LHR"
+            coordinates: "Point(-0.4543 51.47)"
+            data_source: "wikidata"
+          - record_id: 3
+            airport_id: 844_409
+            airport_name: "Example Airport"
+            country_id: 30
+            iata_code: "AAA"
+            coordinates: "Point(1.0 2.0)"
+            data_source: "wikidata"
+          - record_id: 4
+            airport_id: 844_409
+            airport_name: "Example Airport"
+            country_id: 30
+            iata_code: "AAA"
+            coordinates: "Point(3.0 4.0)"
+            data_source: "wikidata"
+          - record_id: 5
+            airport_id: 9890
+            airport_name: "No Coordinates Airport"
+            country_id: 183
+            iata_code: null
+            coordinates: null
+            data_source: "wikidata"
+    expect:
+      rows:
+        - airport_id: 8678
+          airport_name: "Heathrow Airport"
+          country_id: 145
+          iata_code: "LHR"
+          longitude: -0.4543
+          latitude: 51.47
+          data_source: "wikidata"
+        - airport_id: 844_409
+          airport_name: "Example Airport"
+          country_id: 30
+          iata_code: "AAA"
+          longitude: 1.0
+          latitude: 2.0
+          data_source: "wikidata"
+        - airport_id: 9890
+          airport_name: "No Coordinates Airport"
+          country_id: 183
+          iata_code: null
+          longitude: null
+          latitude: null
+          data_source: "wikidata"

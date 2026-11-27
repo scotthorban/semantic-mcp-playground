@@ -60,12 +60,14 @@ models:
         data_tests:
           - not_null
 
-  - name: airport
+  - name: slvr_l1_airport
     description: >
       Silver-l1 airport entities: brnz.airport_raw.payload flattened into typed columns, one row
       per bronze record. No deduplication: brnz.airport_raw's SPARQL query has no GROUP BY, so an
       airport_id may legitimately repeat if an airport has multiple IATA codes or coordinate
-      statements. coordinates is kept as the raw WKT string -- splitting it is slvr_l2 work.
+      statements. coordinates is kept as the raw WKT string -- splitting and deduplicating it is
+      slvr_l2_airport's job (models/slvr_l2/). Model name is layer-prefixed and aliased back to
+      the plain "airport" relation name -- see dbt/AGENTS.md's "Layer-prefixed model naming".
     columns:
       - name: record_id
         description: Same value as the source brnz.airport_raw row's record_id (1:1 lineage).
@@ -158,13 +160,13 @@ unit_tests:
           continent_names: "Europe, Asia"
           data_source: "wikidata"
 
-  - name: test_airport_flattens_payload_without_deduping
+  - name: test_slvr_l1_airport_flattens_payload_without_deduping
     description: >
-      Verifies airport.sql extracts both the airport's and its country's QID, preserves a null
-      airport_name/iata_code/coordinates for unmatched OPTIONAL values, and -- critically --
+      Verifies slvr_l1_airport.sql extracts both the airport's and its country's QID, preserves a
+      null airport_name/iata_code/coordinates for unmatched OPTIONAL values, and -- critically --
       keeps both rows for an airport that appears twice in bronze (e.g. two coordinate
       statements) rather than deduplicating on airport_id.
-    model: airport
+    model: slvr_l1_airport
     given:
       - input: source('brnz', 'airport_raw')
         rows:

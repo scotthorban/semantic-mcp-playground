@@ -34,5 +34,10 @@ ENV PATH="/app/.venv/bin:$PATH" \
 USER app
 WORKDIR /app
 
+# Fetches packages (e.g. dbt-labs/dbt_utils, see packages.yml) at build time rather than at
+# container start, so running the stack doesn't need network access on every `docker compose up`.
+# dbt Hub packages are fetched over HTTPS, not git, so this doesn't require installing git here.
+RUN dbt deps
+
 # The Compose service (or `docker run <image> <args>`) supplies the dbt subcommand, e.g. `build`.
 ENTRYPOINT ["dbt"]

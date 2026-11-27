@@ -17,3 +17,44 @@ macros:
         description: >
           A SQL expression evaluating to the full Wikidata entity URI string, e.g.
           "payload->>'continent'".
+
+  - name: generate_schema_name
+    description: >
+      Overrides dbt's default schema-naming macro so a model's config(schema=...) is used
+      exactly, instead of being concatenated onto the target's default schema (slvr_l1, per
+      profiles.yml). Needed now that models exist in more than one medallion schema (slvr_l1 and
+      slvr_l2) -- without this override, a model configured with schema='slvr_l2' would resolve
+      to the non-existent "slvr_l1_slvr_l2". Models that don't set schema keep using
+      target.schema unchanged.
+    arguments:
+      - name: custom_schema_name
+        type: string
+        description: The value of a model's config(schema=...), or none if it isn't set.
+      - name: node
+        type: any
+        description: The dbt graph node (model) this schema name is being resolved for.
+
+  - name: parse_wkt_point_longitude
+    description: >
+      Extracts the longitude (first coordinate) from a WKT "Point(lon lat)" string, e.g.
+      "Point(-82.534845 27.9798184)" -> -82.534845. WKT orders coordinates as X then Y, which for
+      geographic points is longitude then latitude. Returns NULL rather than raising if the input
+      is NULL or doesn't match the expected shape, since SUBSTRING on a non-matching pattern is
+      NULL, not an error. Used by models/slvr_l2/slvr_l2_airport.sql to split
+      slvr_l1_airport.coordinates into a typed column.
+    arguments:
+      - name: wkt_column
+        type: string
+        description: A SQL expression evaluating to the raw WKT point string, e.g. "coordinates".
+
+  - name: parse_wkt_point_latitude
+    description: >
+      Extracts the latitude (second coordinate) from a WKT "Point(lon lat)" string, e.g.
+      "Point(-82.534845 27.9798184)" -> 27.9798184. See parse_wkt_point_longitude for the
+      coordinate-ordering rationale and NULL handling. Used by
+      models/slvr_l2/slvr_l2_airport.sql to split slvr_l1_airport.coordinates into a typed
+      column.
+    arguments:
+      - name: wkt_column
+        type: string
+        description: A SQL expression evaluating to the raw WKT point string, e.g. "coordinates".

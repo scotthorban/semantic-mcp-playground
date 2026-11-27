@@ -1,0 +1,7 @@
+# dbt-labs/dbt_utils provides generic tests (e.g. accepted_range) used by slvr_l2 models to
+# validate numeric ranges, such as longitude/latitude on slvr_l2_airport. Pinned to an exact
+# version, matching this project's exact-pin convention for other dependencies
+# (dbt-postgres==1.11.0 in pyproject.toml).
+packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.3.0

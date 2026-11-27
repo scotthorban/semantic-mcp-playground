@@ -5,6 +5,33 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.5.0
+
+- Change `fetch_airports.rq` to require an English `rdfs:label` (previously `OPTIONAL`), so
+  airports with no usable name are excluded at the Wikidata source instead of being filtered by
+  every downstream consumer.
+- Add Flyway migration `V10` creating `slvr_l2.airport`: one row per `airport_id` (a plain
+  primary key, unlike `slvr_l1.airport`'s 1:1-with-bronze `record_id`), with the raw
+  `coordinates` WKT string split into `longitude`/`latitude` `NUMERIC(9,6)` columns, each with a
+  `CHECK` constraint enforcing a valid range.
+- Add the `dbt` model `models/slvr_l2/slvr_l2_airport.sql` (aliased to the `slvr_l2.airport`
+  relation), which deduplicates `slvr_l1_airport`'s multiple bronze-derived rows per `airport_id`
+  down to one, keeping the row with the least precise coordinate statement (shortest WKT string,
+  ties broken by the lowest `record_id`), and splits `coordinates` into `longitude`/`latitude`
+  via two new macros (`parse_wkt_point_longitude`, `parse_wkt_point_latitude`).
+- Rename the `slvr_l1` airport dbt model to `slvr_l1_airport` (aliased back to the `slvr_l1.airport`
+  relation, so the physical table is unchanged), since dbt model names must be unique
+  project-wide and `airport` is now also used by `models/slvr_l2/`. Add a `generate_schema_name`
+  macro override so a model's `schema` config routes to that schema exactly, rather than being
+  concatenated onto the profile's default (`slvr_l1`) — required for `slvr_l2_airport` to land in
+  `slvr_l2`.
+- Add the `dbt-labs/dbt_utils` package (pinned to `1.3.0`) for its `accepted_range` generic test,
+  used to validate `slvr_l2_airport.longitude`/`latitude`, alongside the database-level `CHECK`
+  constraints. `dbt deps` now runs at Docker image build time, so no network access is needed at
+  container start.
+- Add `not_null`/`unique`/`dbt_utils.accepted_range` schema tests and a dbt unit test for
+  `slvr_l2_airport`, tagged `slvr_l2`/`wikidata`.
+
 ## 0.4.0
 
 - Add Flyway migrations `V07`–`V09` creating `slvr_l1.continent`, `slvr_l1.country` and
