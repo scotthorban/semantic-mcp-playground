@@ -3,17 +3,21 @@ PREFIX wd: <http://www.wikidata.org/entity/>
 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-# Fetch airports, their labels, countries (as raw entity IDs), IATA codes and co-ordinates.
-SELECT
+# Fetch airports, their labels, current countries (as raw entity IDs), IATA codes and co-ordinates.
+SELECT DISTINCT
   ?airport
   ?airportLabel
   ?country
   ?iata
   ?coords
 WHERE {
-  # Fetch country
+  # Fetch airport and country
   ?airport wdt:P31 wd:Q1248784 ;
            wdt:P17 ?country .
+
+  # Exclude countries with an end time (P582) or dissolution date (P576)
+  FILTER NOT EXISTS { ?country wdt:P582 ?endTime . }
+  FILTER NOT EXISTS { ?country wdt:P576 ?dissolvedDate . }
 
   # Fetch English label directly, rather than via the (expensive at this scale) label service
   OPTIONAL { ?airport rdfs:label ?airportLabel. FILTER(LANG(?airportLabel) = "en") }
