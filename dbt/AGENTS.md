@@ -101,6 +101,20 @@ first. Do not rely on dbt's default table/view materializations to create it.
     (`slvr_l1_slvr_l2`, which doesn't exist), because of the `generate_schema_name` macro
     override in `macros/generate_schema_name.sql` -- don't remove or bypass that macro while any
     model relies on a non-default `schema`.
+
+### Reference data models
+
+- `slvr_l2_continent_name_mapping`: A reference data model that maps source continent names (as
+  they appear in Wikidata/slvr_l1.country.continent_names) to canonical continent names (as they
+  exist in slvr_l2.continent). Most mappings are identity mappings (e.g., "Africa" -> "Africa"),
+  but some handle Wikidata subcategories (e.g., "Insular Oceania" -> "Oceania").
+- The mapping data is hard-coded in the model file as a SELECT...FROM VALUES statement (8 rows).
+- To add or update a mapping: edit `models/slvr_l2/slvr_l2_continent_name_mapping.sql`, add a new
+  VALUES row, and run `dbt build`.
+- Dependency chain: `slvr_l2_continent` (populated) → `slvr_l2_continent_name_mapping` (FK
+  validated) → `slvr_l2_country_continent` (joins both).
+- The model truncates and reloads on every run (no versioning/history).
+
 - **Wikidata ID extraction**: `macros/extract_wikidata_id.sql` pulls the numeric QID off the end
   of a Wikidata entity URI (e.g. `.../Q148` -> `148`, cast to `BIGINT`). Reuse this macro for any
   new URI-typed payload field rather than duplicating the regex. Its dbt-docs description and

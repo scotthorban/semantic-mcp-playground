@@ -28,11 +28,13 @@ models:
         data_tests:
           - not_null
 
-  - name: country
+  - name: slvr_l1_country
     description: >
       Silver-l1 country entities: brnz.country_raw.payload flattened into typed columns, one row
       per bronze record. continent_names is kept as the raw comma-separated string from the
-      payload -- splitting it into a proper relationship is slvr_l2 work.
+      payload -- splitting it into a proper relationship is slvr_l2 work. Model name is
+      layer-prefixed and aliased back to the plain "country" relation name -- see dbt/AGENTS.md's
+      "Layer-prefixed model naming".
     columns:
       - name: record_id
         description: Same value as the source brnz.country_raw row's record_id (1:1 lineage).
@@ -129,9 +131,9 @@ unit_tests:
 
   - name: test_country_flattens_payload
     description: >
-      Verifies country.sql extracts the QID, casts numeric fields, and preserves a null iso3 and
+      Verifies slvr_l1_country.sql extracts the QID, casts numeric fields, and preserves a null iso3 and
       a multi-value continent_names string without erroring.
-    model: country
+    model: slvr_l1_country
     given:
       - input: source('brnz', 'country_raw')
         rows:

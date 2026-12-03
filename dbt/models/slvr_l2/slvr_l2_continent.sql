@@ -2,7 +2,7 @@
     config(
         materialized='incremental',
         incremental_strategy='append',
-        pre_hook='TRUNCATE TABLE {{ this }}',
+        pre_hook='TRUNCATE TABLE {{ this }} CASCADE',
         alias='continent',
         schema='slvr_l2',
         tags=['slvr_l2', 'wikidata']

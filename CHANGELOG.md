@@ -48,6 +48,54 @@ This project adheres to [semantic versioning](https://semver.org/).
   edge-case handling for NULL/zero/negative inputs) for population rounding.
 - Add `not_null`/`unique`/`dbt_utils.accepted_range` schema tests and a dbt unit test for
   `slvr_l2_continent`, tagged `slvr_l2`/`wikidata`.
+- Add Flyway migration `V12` creating `slvr_l2.country`: one row per `country_id` (business key
+  as PK, unlike `slvr_l1.country`'s 1:1-with-bronze `record_id`), with `area` renamed to
+  `area_km2` for unit clarity, `population` rounded to 4 significant figures for readability,
+  `country_name TEXT NOT NULL` and `iso2 TEXT NOT NULL` enforced, and `CHECK` constraints for
+  positive `area_km2` and `population` values when not null. The `continent_names` column from
+  `slvr_l1.country` is intentionally not present, as the country-to-continent relationship is
+  normalized into the `slvr_l2.country_continent` bridge table instead.
+- Add Flyway migration `V13` creating `slvr_l2.country_continent`: many-to-many bridge table with
+  composite primary key `(country_id, continent_id)` and foreign key constraints to both
+  `slvr_l2.country` and `slvr_l2.continent`, extracted from `slvr_l1.country`'s comma-separated
+  `continent_names` column.
+- Add the `dbt` macro `map_continent_name_to_id` for mapping continent label strings to their
+  corresponding Wikidata QID (as `BIGINT`), including the special "Insular Oceania" → Oceania
+  (Q55643) mapping, since `fetch_continents.rq` only fetches the seven standard top-level
+  continents and "Insular Oceania" is a Wikidata subcategory/region used by some Pacific
+  countries.
+- Rename the `slvr_l1` country dbt model to `slvr_l1_country` (aliased back to the
+  `slvr_l1.country` relation, so the physical table is unchanged), following the layer-prefixed
+  naming convention established for airport and continent.
+- Add the `dbt` model `models/slvr_l2/slvr_l2_country.sql` (aliased to the `slvr_l2.country`
+  relation), which transforms `slvr_l1_country` with `area` renamed to `area_km2`, `population`
+  rounded to 4 significant figures via the `round_to_sig_figs` macro, `country_name NOT NULL`
+  enforcement, and the `continent_names` column dropped (relationship now lives in the bridge
+  table).
+- Add the `dbt` model `models/slvr_l2/slvr_l2_country_continent.sql` (aliased to the
+  `slvr_l2.country_continent` relation), which splits the comma-separated `continent_names` from
+  `slvr_l1_country` into normalized bridge table rows using PostgreSQL's
+  `unnest(string_to_array(...))`, mapping each continent label to its `continent_id` via the
+  `map_continent_name_to_id` macro (including the "Insular Oceania" → Oceania mapping).
+- Add `not_null`/`unique`/`dbt_utils.accepted_range`/`relationships` schema tests and dbt unit
+  tests for both `slvr_l2_country` and `slvr_l2_country_continent`, tagged `slvr_l2`/`wikidata`.
+  The `slvr_l2_country_continent` unit test verifies the "Insular Oceania" → continent_id 55643
+  mapping works correctly.
+- Add Flyway migration V14 creating `slvr_l2.continent_name_mapping` lookup table with a foreign
+  key to `slvr_l2.continent(continent_name)`, ensuring canonical continent names reference valid
+  continents.
+- Add dbt model `models/slvr_l2/slvr_l2_continent_name_mapping.sql` that populates the lookup
+  table with 8 hard-coded continent name normalization mappings via a SELECT...FROM VALUES clause,
+  including identity mappings for the 7 standard continents plus "Insular Oceania" → "Oceania".
+- Refactor `slvr_l2_country_continent` model to join `slvr_l2_continent_name_mapping` (LEFT JOIN
+  on source name with COALESCE fallback) and `slvr_l2.continent` (INNER JOIN on canonical name)
+  instead of hardcoding continent IDs via the now-removed `map_continent_name_to_id` macro. This
+  replaces brittle ID-based mapping with name-based lookup and version-controlled reference data.
+- Remove the `map_continent_name_to_id` macro (replaced by lookup table join approach).
+- Add `not_null`/`unique` schema tests and a unit test for `slvr_l2_continent_name_mapping`,
+  tagged `slvr_l2`/`reference`.
+- Update `slvr_l2_country_continent` unit test to validate the full join logic end-to-end with
+  mocked mapping and continent data.
 
 ## 0.4.0
 
