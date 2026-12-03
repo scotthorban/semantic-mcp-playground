@@ -20,8 +20,6 @@ WHERE {
   FILTER NOT EXISTS { ?country wdt:P576 ?dissolvedDate . }
 
   # Fetch English label directly, rather than via the (expensive at this scale) label service.
-  # Required (not OPTIONAL): an airport with no English label is not useful downstream, so
-  # excluding it here avoids every consumer having to filter it out independently.
   ?airport rdfs:label ?airportLabel.
   FILTER(LANG(?airportLabel) = "en")
 
