@@ -40,15 +40,14 @@ WHERE {
                   wikibase:rank wikibase:PreferredRank .
   }
 
+  ?country rdfs:label ?countryLabel .
+  FILTER(LANG(?countryLabel) = "en")
+
   # Continents
   OPTIONAL {
     ?country wdt:P30 ?continent .
-    OPTIONAL {
-      ?continent rdfs:label ?continentLabel .
-      FILTER(LANG(?continentLabel) = "en")
-    }
+    ?continent rdfs:label ?continentLabel .
+    FILTER(LANG(?continentLabel) = "en")
   }
-
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 }
 GROUP BY ?country ?countryLabel ?iso2 ?iso3

@@ -1,7 +1,9 @@
 # Prefixes are defined explicitly to adhere to generic SPARQL standards
+PREFIX wd: <http://www.wikidata.org/entity/>
 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX p: <http://www.wikidata.org/prop/>
 PREFIX ps: <http://www.wikidata.org/prop/statement/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX wikibase: <http://wikiba.se/ontology#>
 PREFIX bd: <http://www.bigdata.com/rdf#>
 
@@ -22,11 +24,11 @@ WHERE {
     wd:Q55643  # Oceania
   }
 
-  # Total Area in km²
-  OPTIONAL { ?continent wdt:P2046 ?area . }
-
   ?continent rdfs:label ?continentLabel .
   FILTER(LANG(?continentLabel) = "en")
+
+  # Total Area in km²
+  OPTIONAL { ?continent wdt:P2046 ?area . }
 
   # Total Population (Preferred Rank)
   OPTIONAL {
