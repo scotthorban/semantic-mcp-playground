@@ -13,11 +13,7 @@
 --
 -- continent_names is passed through as-is: it's a raw comma-separated string straight from the
 -- bronze payload. Splitting it into a proper relationship is slvr_l2 work, not slvr_l1.
---
--- Model name is layer-prefixed (slvr_l1_country, not country) because slvr_l2_country also
--- exists and dbt model names must be unique project-wide. alias='country' keeps the physical
--- relation plain (slvr_l1.country, as Flyway V08 created it) -- see dbt/AGENTS.md's
--- "Layer-prefixed model naming" section.
+
 SELECT
     record_id,
     {{ extract_wikidata_id("payload->>'country'") }} AS country_id,
