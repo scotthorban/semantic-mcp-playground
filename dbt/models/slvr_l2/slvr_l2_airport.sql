@@ -15,26 +15,7 @@
 --
 -- Dedup rule: where an airport has multiple coordinate statements (varying precision), keep the
 -- LEAST precise one (shortest WKT string) -- some Wikidata coordinate statements are overly
--- precise/noisy relative to the others for the same airport. Ties (equal-length strings) are
--- broken deterministically by the lowest record_id, so the result is stable across runs.
---
--- The airport_name IS NOT NULL filter is defensive: fetch_airports.rq now requires an English
--- label at the SPARQL source, so this should never actually drop a row, but keeping the filter
--- here matches the dedup query this model is based on and guards against any future change to
--- the source query.
---
--- Materialization: incremental merge strategy. On each run, dbt compares the source data to the
--- existing table by airport_id and performs a SQL MERGE: INSERT new airports, UPDATE changed
--- airports. The dedup logic (ROW_NUMBER ranking) applies to the incremental slice only when
--- is_incremental() is true, meaning it only considers new/changed airports from slvr_l1 on
--- incremental runs. The inserted_at timestamp is preserved on UPDATEs (via LEFT JOIN to
--- existing_data) and only set to now() on INSERTs.
---
--- Model name is layer-prefixed (slvr_l2_airport, not airport) because slvr_l1_airport also
--- exists and dbt model names must be unique project-wide. alias='airport' plus
--- schema='slvr_l2' keep the physical relation as the plain slvr_l2.airport table Flyway created
--- (V10) -- schema='slvr_l2' only resolves correctly because of the generate_schema_name macro
--- override. See dbt/AGENTS.md's "Layer-prefixed model naming" section.
+-- precise/noisy relative to the others for the same airport.
 
 {% if is_incremental() %}
 WITH existing_data AS (

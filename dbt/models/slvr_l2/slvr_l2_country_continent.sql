@@ -24,21 +24,7 @@
 --   4. INNER JOIN to slvr_l2.continent to resolve the continent_id from the canonical name
 --   5. DISTINCT to deduplicate any cases where multiple source names map to the same canonical
 --      name for the same country (e.g., if a country has both "Oceania" and "Insular Oceania")
---
--- The INNER JOIN ensures only valid canonical names (that exist in slvr_l2.continent) are
--- included, so the WHERE continent_id IS NOT NULL filter is no longer needed.
---
--- This model uses TRUNCATE + full reload (not incremental merge) because it depends on the
--- continent_name_mapping reference data - any change to that mapping requires reprocessing all
--- country-continent relationships to maintain consistency. See Part 2 of the refactoring plan for
--- migrating other slvr_l2 models to true incremental merge.
---
--- Model name is layer-prefixed (slvr_l2_country_continent, not country_continent) for consistency
--- with slvr_l2_country, even though there's no slvr_l1_country_continent counterpart -- the
--- continent_names string lives in slvr_l1_country instead. alias='country_continent' plus
--- schema='slvr_l2' keep the physical relation as the plain slvr_l2.country_continent table
--- Flyway created (V13) -- schema='slvr_l2' only resolves correctly because of the
--- generate_schema_name macro override. See dbt/AGENTS.md's "Layer-prefixed model naming" section.
+
 WITH split_continents AS (
     SELECT
         country_id,

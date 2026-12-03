@@ -22,16 +22,7 @@
 --     maps to "Oceania" because fetch_continents.rq only fetches the seven standard top-level
 --     continents (Africa, Asia, Europe, North America, South America, Antarctica, Oceania), not
 --     regional subdivisions.
---
--- Why hard-coded: This is a small, stable reference dataset (8 rows) that rarely changes. Hard-
--- coding it in SQL keeps it version-controlled and doesn't require external CSV files or seed
--- management. Changes to mappings are made by editing this file and running `dbt build`.
---
--- Why TRUNCATE: This model replaces all data on every run (static reference data, no versioning).
--- The TRUNCATE ensures old mappings are removed if the VALUES list is updated.
---
--- Model name is layer-prefixed (slvr_l2_continent_name_mapping) with alias='continent_name_mapping'
--- and schema='slvr_l2' following the established convention for multi-layer entities.
+
 SELECT
     source_name,
     canonical_name
