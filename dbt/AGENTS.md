@@ -85,10 +85,11 @@ first. Do not rely on dbt's default table/view materializations to create it.
 - **Layer-prefixed model naming**: dbt model names must be unique across the whole project, not
   just per-folder (`ref()` resolves by name regardless of directory). Any entity that has a model
   in more than one medallion layer must therefore prefix its model name (and file name) with that
-  layer, e.g. `slvr_l1_airport.sql`/`slvr_l2_airport.sql` for the `airport` entity. This is why
-  `airport` differs from `continent`/`country` today -- `continent`/`country` haven't been
-  migrated to this convention yet, since they don't have a `slvr_l2` counterpart yet (pending
-  follow-up work).
+  layer, e.g. `slvr_l1_airport.sql`/`slvr_l2_airport.sql` for the `airport` entity, or
+  `slvr_l1_continent.sql`/`slvr_l2_continent.sql` for the `continent` entity. This is why both
+  `airport` and `continent` use this convention today, while `country` does not -- `country`
+  hasn't been migrated to this convention yet, since it doesn't have a `slvr_l2` counterpart yet
+  (pending follow-up work).
   - **`alias`**: every layer-prefixed model sets `config(alias='<entity>')` (e.g.
     `alias='airport'`) so the physical Postgres relation stays the plain entity name Flyway
     created (`slvr_l1.airport`, `slvr_l2.airport`) -- the layer prefix exists only in the dbt
@@ -110,6 +111,11 @@ first. Do not rely on dbt's default table/view materializations to create it.
   `slvr_l1_airport.coordinates`) into typed decimal-degree columns, using the same
   `SUBSTRING(... FROM 'pattern')` idiom as `extract_wikidata_id`. Reuse these for any other
   WKT-point-typed field rather than duplicating the regex.
+- **Significant-figure rounding**: `macros/round_to_sig_figs.sql` rounds a numeric value to N
+  significant figures for readability of large numbers (e.g. population: 1,234,567,890 ->
+  1,235,000,000 for 4 sig figs), using logarithmic scaling. Handles NULL/zero/negative inputs
+  defensively (see the macro's inline comment). Used by `slvr_l2_continent.sql` to round
+  `population`.
 - **Adding a new `slvr_l1` or `slvr_l2` model**: add the Flyway migration first (see
   `../flyway/AGENTS.md`), then the model, with the naming/`alias`/`schema` conventions above
   applied if the entity already has a model in another layer, plus schema/column docs,

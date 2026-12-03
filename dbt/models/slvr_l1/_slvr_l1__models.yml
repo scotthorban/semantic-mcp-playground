@@ -1,10 +1,12 @@
 version: 2
 
 models:
-  - name: continent
+  - name: slvr_l1_continent
     description: >
       Silver-l1 continent entities: brnz.continent_raw.payload flattened into typed columns, one
-      row per bronze record. No deduplication or further normalization — that happens in slvr_l2.
+      row per bronze record. No deduplication or further normalization — that happens in
+      slvr_l2_continent (models/slvr_l2/). Model name is layer-prefixed and aliased back to the
+      plain "continent" relation name -- see dbt/AGENTS.md's "Layer-prefixed model naming".
     columns:
       - name: record_id
         description: Same value as the source brnz.continent_raw row's record_id (1:1 lineage).
@@ -96,11 +98,11 @@ models:
           - not_null
 
 unit_tests:
-  - name: test_continent_flattens_payload
+  - name: test_slvr_l1_continent_flattens_payload
     description: >
-      Verifies continent.sql extracts the QID, casts numeric fields, and passes through nulls for
-      unmatched OPTIONAL values (e.g. Antarctica's population) without erroring.
-    model: continent
+      Verifies slvr_l1_continent.sql extracts the QID, casts numeric fields, and passes through
+      nulls for unmatched OPTIONAL values (e.g. Antarctica's population) without erroring.
+    model: slvr_l1_continent
     given:
       - input: source('brnz', 'continent_raw')
         rows:

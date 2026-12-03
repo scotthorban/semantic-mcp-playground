@@ -57,6 +57,55 @@ models:
         data_tests:
           - not_null
 
+  - name: slvr_l2_continent
+    description: >
+      Silver-l2 continent entities: one row per continent_id (business key as PK, unlike
+      slvr_l1_continent's record_id). No deduplication needed since fetch_continents.rq produces
+      exactly one row per continent via its VALUES hardcoded list. This layer renames area to
+      area_km2 for unit clarity, rounds population to 4 significant figures for readability, and
+      enforces continent_name NOT NULL (fetch_continents.rq now requires labels). Model name is
+      layer-prefixed and aliased back to the plain "continent" relation name in the slvr_l2 schema
+      -- see dbt/AGENTS.md's "Layer-prefixed model naming" section.
+    columns:
+      - name: continent_id
+        description: >
+          Numeric QID extracted from the continent's Wikidata entity URI. Unique here (business key,
+          primary key).
+        data_tests:
+          - not_null
+          - unique
+      - name: continent_name
+        description: >
+          English label of the continent. Always populated: fetch_continents.rq requires an English
+          label at the SPARQL source, so a continent without one never reaches this table.
+        data_tests:
+          - not_null
+      - name: area_km2
+        description: >
+          Total area in square kilometers. Renamed from slvr_l1_continent.area to make units
+          explicit. Range-checked at the database level too (slvr_l2.continent's CHECK constraint,
+          Flyway V11).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: population
+        description: >
+          Preferred-rank population, rounded to 4 significant figures for readability (e.g.
+          1,234,567,890 -> 1,235,000,000). Null for Antarctica (no permanent residents).
+          Range-checked at the database level too (slvr_l2.continent's CHECK constraint, Flyway
+          V11).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: data_source
+        description: Carried over from the slvr_l1_continent row's data_source column.
+        data_tests:
+          - not_null
+
 unit_tests:
   - name: test_slvr_l2_airport_dedupes_and_splits_coordinates
     description: >
@@ -125,4 +174,38 @@ unit_tests:
           iata_code: null
           longitude: null
           latitude: null
+          data_source: "wikidata"
+
+  - name: test_slvr_l2_continent_renames_and_validates
+    description: >
+      Verifies slvr_l2_continent renames area to area_km2, rounds population to 4 significant
+      figures (1,234,567,890 -> 1,235,000,000), passes through null population unchanged
+      (Antarctica), and uses continent_id as the business key.
+    model: slvr_l2_continent
+    given:
+      - input: ref('slvr_l1_continent')
+        rows:
+          - record_id: 1
+            continent_id: 15
+            continent_name: "Africa"
+            area: 30370000
+            population: 1234567890
+            data_source: "wikidata"
+          - record_id: 2
+            continent_id: 51
+            continent_name: "Antarctica"
+            area: 14000000
+            population: null
+            data_source: "wikidata"
+    expect:
+      rows:
+        - continent_id: 15
+          continent_name: "Africa"
+          area_km2: 30_370_000
+          population: 1_235_000_000
+          data_source: "wikidata"
+        - continent_id: 51
+          continent_name: "Antarctica"
+          area_km2: 14_000_000
+          population: null
           data_source: "wikidata"

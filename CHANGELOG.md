@@ -31,6 +31,23 @@ This project adheres to [semantic versioning](https://semver.org/).
   container start.
 - Add `not_null`/`unique`/`dbt_utils.accepted_range` schema tests and a dbt unit test for
   `slvr_l2_airport`, tagged `slvr_l2`/`wikidata`.
+- Change `fetch_continents.rq` to require an English `rdfs:label` (previously via the label
+  service), so continents with no usable name are excluded at the Wikidata source for consistency
+  with the defensive pattern used in `fetch_airports.rq`.
+- Add Flyway migration `V11` creating `slvr_l2.continent`: one row per `continent_id` (business
+  key as PK, unlike `slvr_l1.continent`'s 1:1-with-bronze `record_id`), with `area` renamed to
+  `area_km2` for unit clarity, `population` rounded to 4 significant figures for readability, and
+  `continent_name TEXT NOT NULL` enforced. Both `area_km2` and `population` have `CHECK`
+  constraints enforcing positive values when not null.
+- Add the `dbt` model `models/slvr_l2/slvr_l2_continent.sql` (aliased to the `slvr_l2.continent`
+  relation), which passes through `slvr_l1_continent`'s one-row-per-continent data with area
+  renamed and population rounded via the new `round_to_sig_figs` macro.
+- Rename the `slvr_l1` continent dbt model to `slvr_l1_continent` (aliased back to the
+  `slvr_l1.continent` relation, so the physical table is unchanged), following the layer-prefixed
+  naming convention established for airport. Add the `round_to_sig_figs` macro (with defensive
+  edge-case handling for NULL/zero/negative inputs) for population rounding.
+- Add `not_null`/`unique`/`dbt_utils.accepted_range` schema tests and a dbt unit test for
+  `slvr_l2_continent`, tagged `slvr_l2`/`wikidata`.
 
 ## 0.4.0
 

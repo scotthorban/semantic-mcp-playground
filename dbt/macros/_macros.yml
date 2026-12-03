@@ -58,3 +58,19 @@ macros:
       - name: wkt_column
         type: string
         description: A SQL expression evaluating to the raw WKT point string, e.g. "coordinates".
+
+  - name: round_to_sig_figs
+    description: >
+      Rounds a numeric value to N significant figures using logarithmic scaling, e.g.
+      1,234,567,890 -> 1,235,000,000 for 4 significant figures. Used for readability of large
+      numbers like continent population. Handles edge cases defensively: NULL input returns NULL
+      (preserves nullability), 0 input returns 0 (avoids LOG(0) undefined), negative input
+      computes normally (will fail CHECK constraints with a clear error if the column requires
+      positive values).
+    arguments:
+      - name: value_column
+        type: string
+        description: A SQL expression evaluating to the numeric value to round, e.g. "population".
+      - name: sig_figs
+        type: int
+        description: Number of significant figures to retain (integer literal, e.g. 4).

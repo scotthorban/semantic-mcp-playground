@@ -3,6 +3,7 @@
         materialized='incremental',
         incremental_strategy='append',
         pre_hook='TRUNCATE TABLE {{ this }}',
+        alias='continent',
         tags=['slvr_l1', 'wikidata']
     )
 }}
@@ -10,6 +11,11 @@
 -- Flattens brnz.continent_raw.payload into typed columns. The pre_hook truncate plus append
 -- strategy fully reloads this table on every run without dbt ever issuing CREATE/DROP against it
 -- (slvr_l1.continent is created by Flyway migration V07) -- see dbt/AGENTS.md.
+--
+-- Model name is layer-prefixed (slvr_l1_continent, not continent) because slvr_l2_continent also
+-- exists and dbt model names must be unique project-wide, not just per-folder. alias='continent'
+-- keeps the physical relation plain (slvr_l1.continent, as Flyway V07 created it) -- see
+-- dbt/AGENTS.md's "Layer-prefixed model naming" section.
 --
 -- inserted_at is set to now() explicitly: dbt's incremental "append" strategy always inserts
 -- into every column of the pre-existing target relation (not just the columns selected here), so
