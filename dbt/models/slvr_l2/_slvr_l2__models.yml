@@ -7,9 +7,11 @@ models:
       multiple bronze-derived rows (varying IATA codes/coordinate precision) by keeping the
       row with the least precise coordinate statement (shortest WKT string), breaking ties by
       the lowest record_id. coordinates' raw WKT "Point(lon lat)" string is split into typed
-      longitude/latitude columns. Model name is layer-prefixed and aliased back to the plain
-      "airport" relation name in the slvr_l2 schema -- see dbt/AGENTS.md's "Layer-prefixed model
-      naming" section.
+      longitude/latitude columns. Uses incremental merge strategy: UPDATEs existing airports when
+      source data changes, INSERTs new airports, and preserves original inserted_at timestamps on
+      UPDATEs. The dedup logic applies to the incremental slice only on incremental runs. Model
+      name is layer-prefixed and aliased back to the plain "airport" relation name in the slvr_l2
+      schema -- see dbt/AGENTS.md's "Layer-prefixed model naming" section.
     columns:
       - name: airport_id
         description: >
@@ -65,9 +67,11 @@ models:
       for unit clarity, rounds population to 4 significant figures for readability, and enforces
       country_name NOT NULL (fetch_countries.rq's label service provides labels). The
       continent_names string from slvr_l1_country is dropped here; the country-to-continent
-      relationship is normalized into the slvr_l2.country_continent bridge table instead. Model
-      name is layer-prefixed and aliased back to the plain "country" relation name in the slvr_l2
-      schema -- see dbt/AGENTS.md's "Layer-prefixed model naming" section.
+      relationship is normalized into the slvr_l2.country_continent bridge table instead. Uses
+      incremental merge strategy: UPDATEs existing countries when source data changes, INSERTs
+      new countries, and preserves original inserted_at timestamps on UPDATEs. Model name is
+      layer-prefixed and aliased back to the plain "country" relation name in the slvr_l2 schema
+      -- see dbt/AGENTS.md's "Layer-prefixed model naming" section.
     columns:
       - name: country_id
         description: >
@@ -184,9 +188,11 @@ models:
       slvr_l1_continent's record_id). No deduplication needed since fetch_continents.rq produces
       exactly one row per continent via its VALUES hardcoded list. This layer renames area to
       area_km2 for unit clarity, rounds population to 4 significant figures for readability, and
-      enforces continent_name NOT NULL (fetch_continents.rq now requires labels). Model name is
-      layer-prefixed and aliased back to the plain "continent" relation name in the slvr_l2 schema
-      -- see dbt/AGENTS.md's "Layer-prefixed model naming" section.
+      enforces continent_name NOT NULL (fetch_continents.rq now requires labels). Uses incremental
+      merge strategy: UPDATEs existing continents when source data changes, INSERTs new continents,
+      and preserves original inserted_at timestamps on UPDATEs. Model name is layer-prefixed and
+      aliased back to the plain "continent" relation name in the slvr_l2 schema -- see
+      dbt/AGENTS.md's "Layer-prefixed model naming" section.
     columns:
       - name: continent_id
         description: >
@@ -235,6 +241,9 @@ unit_tests:
       longitude/latitude correctly (including negative values), and passes through a row with
       null coordinates untouched (null longitude/latitude, row still present).
     model: slvr_l2_airport
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('slvr_l1_airport')
         rows:
@@ -303,6 +312,9 @@ unit_tests:
       figures (1,234,567,890 -> 1,235,000,000), passes through null population unchanged
       (Antarctica), and uses continent_id as the business key.
     model: slvr_l2_continent
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('slvr_l1_continent')
         rows:
@@ -337,6 +349,9 @@ unit_tests:
       figures (83,000,000 stays 83,000,000, 1,234,567,890 -> 1,235,000,000), passes through null
       iso3 unchanged, drops continent_names column, and uses country_id as the business key.
     model: slvr_l2_country
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('slvr_l1_country')
         rows:

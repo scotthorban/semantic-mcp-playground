@@ -54,27 +54,47 @@ first. Do not rely on dbt's default table/view materializations to create it.
 - One model per bronze table in `models/slvr_l1/` (`continent.sql`, `country.sql`,
   `slvr_l1_airport.sql`), each extracting and type-casting that table's `payload` JSONB into
   typed columns, one `slvr_l1` row per bronze `record_id`. `models/slvr_l2/` models (currently
-  just `slvr_l2_airport.sql`) build on a `slvr_l1` model's output to deduplicate and/or further
-  normalize it (e.g. splitting WKT coordinates into `longitude`/`latitude`) into one row per
-  business entity.
+  `slvr_l2_airport.sql`, `slvr_l2_continent.sql`, `slvr_l2_country.sql`) build on a `slvr_l1`
+  model's output to deduplicate and/or further normalize it (e.g. splitting WKT coordinates into
+  `longitude`/`latitude`) into one row per business entity.
 - **Tags**: every model is tagged with its layer plus `'wikidata'` (via its `config()` block),
   e.g. `['slvr_l1', 'wikidata']` or `['slvr_l2', 'wikidata']`, matching the tagging convention
   `models/bronze/_sources.yml` already uses for the bronze source.
-- **Materialization**: every model is configured
-  `materialized='incremental', incremental_strategy='append', pre_hook='TRUNCATE TABLE {{ this }}'`.
-  This truncates and fully reloads the table on every run (mirroring bronze's own
-  truncate-and-reload behaviour) without dbt ever issuing `CREATE`/`DROP` against it, honouring
-  the ownership boundary above. **Never run `dbt build --full-refresh` (or `--full-refresh`
-  against these models specifically)** -- on an incremental model, `--full-refresh` makes dbt
-  attempt to rebuild the relation from scratch, which both violates "dbt never creates schema
-  objects" and will fail outright since Flyway, not dbt, owns the table's definition.
+- **Materialization strategies**: The project uses two incremental materialization strategies
+  depending on the model type:
+  - **slvr_l1 models** use `materialized='incremental', incremental_strategy='append',
+    pre_hook='TRUNCATE TABLE {{ this }}'`. This truncates and fully reloads the table on every
+    run (mirroring bronze's own truncate-and-reload behaviour) without dbt ever issuing
+    `CREATE`/`DROP` against it, honouring the ownership boundary above.
+  - **slvr_l2 entity models** (`slvr_l2_continent`, `slvr_l2_country`, `slvr_l2_airport`) use
+    `materialized='incremental', incremental_strategy='merge', unique_key='<business_key>'`
+    (e.g. `unique_key='continent_id'`). This performs a SQL MERGE on each run: INSERT new rows,
+    UPDATE changed rows, preserve unchanged rows. The `inserted_at` timestamp is preserved on
+    UPDATEs and only set to `now()` on INSERTs via conditional CTE logic. This strategy is more
+    efficient than TRUNCATE for large tables and preserves historical timestamps.
+  - **slvr_l2 bridge/reference tables** (`slvr_l2_country_continent`,
+    `slvr_l2_continent_name_mapping`) use `materialized='incremental', incremental_strategy='append',
+    pre_hook='TRUNCATE TABLE {{ this }}'`. These tables require full reprocessing when their
+    source data changes (e.g. continent_name_mapping changes require reprocessing all
+    country_continent relationships), so TRUNCATE approach is intentional.
+  - **Full-refresh warning**: **Never run `dbt build --full-refresh` (or `--full-refresh`
+    against these models specifically)** -- on an incremental model, `--full-refresh` makes dbt
+    attempt to rebuild the relation from scratch, which both violates "dbt never creates schema
+    objects" and will fail outright since Flyway, not dbt, owns the table's definition. This
+    applies to both TRUNCATE and merge strategies.
+  - **When to use each strategy**: For new slvr_l2 models, use merge strategy when the entity
+    has a stable business key and benefits from update tracking (continents, countries, airports,
+    etc.). Use TRUNCATE strategy for bridge tables (many-to-many relationships that need full
+    reprocessing) or reference data tables (small, static lookup tables that fully reload).
 - **`inserted_at`**: each `slvr_l1`/`slvr_l2` table has `inserted_at TIMESTAMPTZ NOT NULL
-  DEFAULT now()` in its Flyway DDL, but every model also selects `now() AS inserted_at`
-  explicitly. This is required because dbt's incremental `append` strategy builds its `INSERT`
-  column list from the *existing target table's* columns (via `adapter.get_columns_in_relation`),
-  not just the columns the model selects -- relying on the table's own `DEFAULT` silently breaks
-  the insert with a "column does not exist" error against the temp relation. The explicit `now()`
-  gives the same "timestamp at load time" semantics the `DEFAULT` would have provided.
+  DEFAULT now()` in its Flyway DDL, but every model also selects an `inserted_at` value
+  explicitly. For slvr_l1 and TRUNCATE-based slvr_l2 models, this is simply `now() AS inserted_at`.
+  For merge-based slvr_l2 models, conditional logic preserves the original timestamp on UPDATEs:
+  `COALESCE(existing_data.inserted_at, now())` when `is_incremental()` is true (via LEFT JOIN to
+  an `existing_data` CTE), and `now()` on full-refresh runs. This is required because dbt's
+  incremental strategy builds its `INSERT`/`UPDATE` column list from the *existing target table's*
+  columns (via `adapter.get_columns_in_relation`), not just the columns the model selects --
+  relying on the table's own `DEFAULT` silently breaks.
 - **`record_id`** (`slvr_l1` only): carried through unchanged from the source bronze row and used
   as the primary key, giving 1:1 lineage back to `brnz`. It is a plain `BIGINT PRIMARY KEY` in the
   Flyway DDL, not `GENERATED ALWAYS AS IDENTITY` -- dbt supplies the value, Postgres doesn't
