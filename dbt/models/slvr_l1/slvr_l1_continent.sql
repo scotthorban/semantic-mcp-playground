@@ -3,6 +3,7 @@
         materialized='incremental',
         incremental_strategy='append',
         pre_hook='TRUNCATE TABLE {{ this }}',
+        alias='continent',
         tags=['slvr_l1', 'wikidata']
     )
 }}

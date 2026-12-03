@@ -3,15 +3,17 @@
         materialized='incremental',
         incremental_strategy='append',
         pre_hook='TRUNCATE TABLE {{ this }}',
+        alias='country',
         tags=['slvr_l1', 'wikidata']
     )
 }}
 
 -- Flattens brnz.country_raw.payload into typed columns. Same incremental+truncate+append
--- pattern as continent.sql (see models/slvr_l1/continent.sql for the rationale).
+-- pattern as slvr_l1_continent.sql (see models/slvr_l1/slvr_l1_continent.sql for the rationale).
 --
 -- continent_names is passed through as-is: it's a raw comma-separated string straight from the
 -- bronze payload. Splitting it into a proper relationship is slvr_l2 work, not slvr_l1.
+
 SELECT
     record_id,
     {{ extract_wikidata_id("payload->>'country'") }} AS country_id,

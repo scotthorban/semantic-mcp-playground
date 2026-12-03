@@ -5,6 +5,19 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.5.0
+
+- Add `slvr_l2.airport` (Flyway migration `V10`, dbt model `slvr_l2_airport`). Change `fetch_airports.rq` to require an
+  English `rdfs:label` at source.
+- Add `slvr_l2.continent` (Flyway migration `V11`, dbt model `slvr_l2_continent`). Change `fetch_continents.rq` to
+  require an English `rdfs:label` at source.
+- Add `slvr_l2.country` (Flyway migration `V12`, dbt model `slvr_l2_country`). Rename `slvr_l1` country model to
+  `slvr_l1_country`.
+- Rename `slvr_l1` dbt models to include a `slvr_l1` prefix.
+- Add `slvr_l2.country_continent` as a many-to-many bridge table resolving the relationship between country and
+  continent.
+- Add `slvr_l2.continent_name_mapping` to handle the "Insular Oceania" case.
+
 ## 0.4.0
 
 - Add Flyway migrations `V07`–`V09` creating `slvr_l1.continent`, `slvr_l1.country` and
@@ -43,5 +56,5 @@ This project adheres to [semantic versioning](https://semver.org/).
 
 - Initialise project.
 - Add `docker-compose.yaml` with postgres container and flyway container.
-- Add medallion schemas and bronze airport_raw & country_raw table creation to flyway schema 
+- Add medallion schemas and bronze airport_raw & country_raw table creation to flyway schema
   migration. 

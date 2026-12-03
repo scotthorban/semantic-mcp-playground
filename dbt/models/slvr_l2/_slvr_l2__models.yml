@@ -1,0 +1,507 @@
+version: 2
+
+models:
+  - name: slvr_l2_airport
+    description: >
+      Silver-l2 airport entities: one row per airport_id, deduplicated from slvr_l1_airport's
+      multiple bronze-derived rows (varying IATA codes/coordinate precision) by keeping the
+      row with the least precise coordinate statement (shortest WKT string), breaking ties by
+      the lowest record_id. coordinates' raw WKT "Point(lon lat)" string is split into typed
+      longitude/latitude columns. Uses incremental merge strategy: UPDATEs existing airports when
+      source data changes, INSERTs new airports, and preserves original inserted_at timestamps on
+      UPDATEs. The dedup logic applies to the incremental slice only on incremental runs. Model
+      name is layer-prefixed and aliased back to the plain "airport" relation name in the slvr_l2
+      schema -- see dbt/AGENTS.md's "Layer-prefixed model naming" section.
+    columns:
+      - name: airport_id
+        description: >
+          Numeric QID extracted from the airport's Wikidata entity URI. Unique here (unlike
+          slvr_l1_airport): one row per airport after deduplication.
+        data_tests:
+          - not_null
+          - unique
+      - name: airport_name
+        description: >
+          English label of the airport. Always populated: fetch_airports.rq requires an English
+          label at the SPARQL source, so an airport without one never reaches this table.
+        data_tests:
+          - not_null
+      - name: country_id
+        description: Numeric QID extracted from the airport's country Wikidata entity URI.
+        data_tests:
+          - not_null
+      - name: iata_code
+        description: IATA (3-letter) airport code, where Wikidata has one.
+      - name: longitude
+        description: >
+          Longitude in decimal degrees, parsed from the chosen WKT "Point(lon lat)" string. Null
+          if the airport has no coordinate statement. Range-checked at the database level too
+          (slvr_l2.airport's CHECK constraint, Flyway V10).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -180
+                max_value: 180
+                inclusive: true
+      - name: latitude
+        description: >
+          Latitude in decimal degrees, parsed from the chosen WKT "Point(lon lat)" string. Null
+          if the airport has no coordinate statement. Range-checked at the database level too
+          (slvr_l2.airport's CHECK constraint, Flyway V10).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -90
+                max_value: 90
+                inclusive: true
+      - name: data_source
+        description: Carried over from the winning slvr_l1_airport row's data_source column.
+        data_tests:
+          - not_null
+
+  - name: slvr_l2_country
+    description: >
+      Silver-l2 country entities: one row per country_id (business key as PK, unlike
+      slvr_l1_country's record_id). No deduplication needed since fetch_countries.rq's GROUP BY
+      produces exactly one row per country via aggregation. This layer renames area to area_km2
+      for unit clarity, rounds population to 4 significant figures for readability, and enforces
+      country_name NOT NULL (fetch_countries.rq's label service provides labels). The
+      continent_names string from slvr_l1_country is dropped here; the country-to-continent
+      relationship is normalized into the slvr_l2.country_continent bridge table instead. Uses
+      incremental merge strategy: UPDATEs existing countries when source data changes, INSERTs
+      new countries, and preserves original inserted_at timestamps on UPDATEs. Model name is
+      layer-prefixed and aliased back to the plain "country" relation name in the slvr_l2 schema
+      -- see dbt/AGENTS.md's "Layer-prefixed model naming" section.
+    columns:
+      - name: country_id
+        description: >
+          Numeric QID extracted from the country's Wikidata entity URI. Unique here (business key,
+          primary key).
+        data_tests:
+          - not_null
+          - unique
+      - name: country_name
+        description: >
+          English label of the country. Always populated: fetch_countries.rq's label service
+          provides English labels for all countries, so a country without one never reaches this
+          table.
+        data_tests:
+          - not_null
+      - name: iso2
+        description: >
+          ISO-3166-1 alpha-2 code. Always populated: fetch_countries.rq requires an ISO-3166-1
+          alpha-2 code at the SPARQL source, so a country without one never reaches this table.
+        data_tests:
+          - not_null
+      - name: iso3
+        description: >
+          ISO-3166-1 alpha-3 code, where Wikidata has one. Nullable: not all countries have an
+          alpha-3 code.
+      - name: area_km2
+        description: >
+          Total area in square kilometers. Renamed from slvr_l1_country.area to make units
+          explicit. Range-checked at the database level too (slvr_l2.country's CHECK constraint,
+          Flyway V12).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: population
+        description: >
+          Preferred-rank population, rounded to 4 significant figures for readability (e.g.
+          83,000,000 -> 83,000,000, 1,234,567,890 -> 1,235,000,000). Range-checked at the
+          database level too (slvr_l2.country's CHECK constraint, Flyway V12).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: data_source
+        description: Carried over from the slvr_l1_country row's data_source column.
+        data_tests:
+          - not_null
+
+  - name: slvr_l2_continent_name_mapping
+    description: >
+      Reference data model mapping source continent names (as they appear in Wikidata) to canonical
+      continent names (as they exist in slvr_l2.continent). Most mappings are identity (e.g.,
+      "Africa" -> "Africa"), but handles special cases like "Insular Oceania" -> "Oceania". Data is
+      hard-coded in the model as a VALUES clause. Used by slvr_l2_country_continent to normalize
+      continent names before resolving continent_ids.
+    columns:
+      - name: source_name
+        description: >
+          The continent name as it appears in source data (Wikidata/slvr_l1.country.continent_names).
+          Primary key.
+        data_tests:
+          - not_null
+          - unique
+      - name: canonical_name
+        description: >
+          The normalized continent name that exists in slvr_l2.continent. Must reference a valid
+          continent_name via FK constraint (enforced at database level).
+        data_tests:
+          - not_null
+
+  - name: slvr_l2_country_continent
+    description: >
+      Silver-l2 country-to-continent bridge table: many-to-many relationship extracted from
+      slvr_l1_country's comma-separated continent_names column. Splits the string, joins to
+      slvr_l2_continent_name_mapping to normalize source names to canonical names (e.g., "Insular
+      Oceania" -> "Oceania"), then joins to slvr_l2.continent to resolve continent_ids. A single
+      country can be associated with multiple continents (e.g. Turkey spans Europe and Asia), so
+      this table has multiple rows per country_id when applicable. Uses TRUNCATE + full reload
+      because changes to the upstream continent_name_mapping reference data require reprocessing
+      all relationships. Model name is layer-prefixed (slvr_l2_country_continent) and aliased back
+      to the plain "country_continent" relation name in the slvr_l2 schema -- see dbt/AGENTS.md's
+      "Layer-prefixed model naming" section.
+    columns:
+      - name: country_id
+        description: >
+          Numeric QID extracted from the country's Wikidata entity URI. Not unique: a country can
+          be associated with multiple continents.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slvr_l2_country')
+                field: country_id
+      - name: continent_id
+        description: >
+          Numeric QID of the continent, mapped from the continent label string via the
+          map_continent_name_to_id macro. Not unique: multiple countries share the same continent.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slvr_l2_continent')
+                field: continent_id
+      - name: data_source
+        description: Carried over from the slvr_l1_country row's data_source column.
+        data_tests:
+          - not_null
+
+  - name: slvr_l2_continent
+    description: >
+      Silver-l2 continent entities: one row per continent_id (business key as PK, unlike
+      slvr_l1_continent's record_id). No deduplication needed since fetch_continents.rq produces
+      exactly one row per continent via its VALUES hardcoded list. This layer renames area to
+      area_km2 for unit clarity, rounds population to 4 significant figures for readability, and
+      enforces continent_name NOT NULL (fetch_continents.rq now requires labels). Uses incremental
+      merge strategy: UPDATEs existing continents when source data changes, INSERTs new continents,
+      and preserves original inserted_at timestamps on UPDATEs. Model name is layer-prefixed and
+      aliased back to the plain "continent" relation name in the slvr_l2 schema -- see
+      dbt/AGENTS.md's "Layer-prefixed model naming" section.
+    columns:
+      - name: continent_id
+        description: >
+          Numeric QID extracted from the continent's Wikidata entity URI. Unique here (business key,
+          primary key).
+        data_tests:
+          - not_null
+          - unique
+      - name: continent_name
+        description: >
+          English label of the continent. Always populated: fetch_continents.rq requires an English
+          label at the SPARQL source, so a continent without one never reaches this table.
+        data_tests:
+          - not_null
+      - name: area_km2
+        description: >
+          Total area in square kilometers. Renamed from slvr_l1_continent.area to make units
+          explicit. Range-checked at the database level too (slvr_l2.continent's CHECK constraint,
+          Flyway V11).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: population
+        description: >
+          Preferred-rank population, rounded to 4 significant figures for readability (e.g.
+          1,234,567,890 -> 1,235,000,000). Null for Antarctica (no permanent residents).
+          Range-checked at the database level too (slvr_l2.continent's CHECK constraint, Flyway
+          V11).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: false
+      - name: data_source
+        description: Carried over from the slvr_l1_continent row's data_source column.
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: test_slvr_l2_airport_dedupes_and_splits_coordinates
+    description: >
+      Verifies slvr_l2_airport picks the least-precise coordinate statement per airport_id
+      (shortest WKT string), breaks ties deterministically by the lowest record_id, splits
+      longitude/latitude correctly (including negative values), and passes through a row with
+      null coordinates untouched (null longitude/latitude, row still present).
+    model: slvr_l2_airport
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('slvr_l1_airport')
+        rows:
+          - record_id: 1
+            airport_id: 8678
+            airport_name: "Heathrow Airport"
+            country_id: 145
+            iata_code: "LHR"
+            coordinates: "Point(-0.454295 51.470020)"
+            data_source: "wikidata"
+          - record_id: 2
+            airport_id: 8678
+            airport_name: "Heathrow Airport"
+            country_id: 145
+            iata_code: "LHR"
+            coordinates: "Point(-0.4543 51.47)"
+            data_source: "wikidata"
+          - record_id: 3
+            airport_id: 844_409
+            airport_name: "Example Airport"
+            country_id: 30
+            iata_code: "AAA"
+            coordinates: "Point(1.0 2.0)"
+            data_source: "wikidata"
+          - record_id: 4
+            airport_id: 844_409
+            airport_name: "Example Airport"
+            country_id: 30
+            iata_code: "AAA"
+            coordinates: "Point(3.0 4.0)"
+            data_source: "wikidata"
+          - record_id: 5
+            airport_id: 9890
+            airport_name: "No Coordinates Airport"
+            country_id: 183
+            iata_code: null
+            coordinates: null
+            data_source: "wikidata"
+    expect:
+      rows:
+        - airport_id: 8678
+          airport_name: "Heathrow Airport"
+          country_id: 145
+          iata_code: "LHR"
+          longitude: -0.4543
+          latitude: 51.47
+          data_source: "wikidata"
+        - airport_id: 844_409
+          airport_name: "Example Airport"
+          country_id: 30
+          iata_code: "AAA"
+          longitude: 1.0
+          latitude: 2.0
+          data_source: "wikidata"
+        - airport_id: 9890
+          airport_name: "No Coordinates Airport"
+          country_id: 183
+          iata_code: null
+          longitude: null
+          latitude: null
+          data_source: "wikidata"
+
+  - name: test_slvr_l2_continent_renames_and_validates
+    description: >
+      Verifies slvr_l2_continent renames area to area_km2, rounds population to 4 significant
+      figures (1,234,567,890 -> 1,235,000,000), passes through null population unchanged
+      (Antarctica), and uses continent_id as the business key.
+    model: slvr_l2_continent
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('slvr_l1_continent')
+        rows:
+          - record_id: 1
+            continent_id: 15
+            continent_name: "Africa"
+            area: 30370000
+            population: 1234567890
+            data_source: "wikidata"
+          - record_id: 2
+            continent_id: 51
+            continent_name: "Antarctica"
+            area: 14000000
+            population: null
+            data_source: "wikidata"
+    expect:
+      rows:
+        - continent_id: 15
+          continent_name: "Africa"
+          area_km2: 30_370_000
+          population: 1_235_000_000
+          data_source: "wikidata"
+        - continent_id: 51
+          continent_name: "Antarctica"
+          area_km2: 14_000_000
+          population: null
+          data_source: "wikidata"
+
+  - name: test_slvr_l2_country_transforms_and_validates
+    description: >
+      Verifies slvr_l2_country renames area to area_km2, rounds population to 4 significant
+      figures (83,000,000 stays 83,000,000, 1,234,567,890 -> 1,235,000,000), passes through null
+      iso3 unchanged, drops continent_names column, and uses country_id as the business key.
+    model: slvr_l2_country
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('slvr_l1_country')
+        rows:
+          - record_id: 1
+            country_id: 183
+            country_name: "Germany"
+            iso2: "DE"
+            iso3: "DEU"
+            area: 357_022
+            population: 83_000_000
+            continent_names: "Europe"
+            data_source: "wikidata"
+          - record_id: 2
+            country_id: 356
+            country_name: "India"
+            iso2: "IN"
+            iso3: null
+            area: 3_287_263
+            population: 1_234_567_890
+            continent_names: "Asia"
+            data_source: "wikidata"
+    expect:
+      rows:
+        - country_id: 183
+          country_name: "Germany"
+          iso2: "DE"
+          iso3: "DEU"
+          area_km2: 357_022
+          population: 83_000_000
+          data_source: "wikidata"
+        - country_id: 356
+          country_name: "India"
+          iso2: "IN"
+          iso3: null
+          area_km2: 3_287_263
+          population: 1_235_000_000
+          data_source: "wikidata"
+
+  - name: test_slvr_l2_continent_name_mapping_has_all_mappings
+    description: >
+      Verifies the continent_name_mapping model produces the expected 8 hard-coded mapping rows,
+      including the identity mappings for all 7 standard continents and the special "Insular
+      Oceania" -> "Oceania" mapping.
+    model: slvr_l2_continent_name_mapping
+    given:
+      - input: ref('slvr_l2_continent')
+        rows: []
+    expect:
+      rows:
+        - source_name: "Africa"
+          canonical_name: "Africa"
+        - source_name: "Asia"
+          canonical_name: "Asia"
+        - source_name: "Europe"
+          canonical_name: "Europe"
+        - source_name: "North America"
+          canonical_name: "North America"
+        - source_name: "South America"
+          canonical_name: "South America"
+        - source_name: "Antarctica"
+          canonical_name: "Antarctica"
+        - source_name: "Oceania"
+          canonical_name: "Oceania"
+        - source_name: "Insular Oceania"
+          canonical_name: "Oceania"
+
+  - name: test_slvr_l2_country_continent_splits_and_maps_continents
+    description: >
+      Verifies slvr_l2_country_continent splits comma-separated continent_names, joins to
+      continent_name_mapping to normalize source names to canonical names (including the
+      "Insular Oceania" -> "Oceania" mapping), joins to slvr_l2.continent to resolve
+      continent_ids, and produces multiple rows per country for multi-continent countries. Tests
+      the full join logic end-to-end.
+    model: slvr_l2_country_continent
+    given:
+      - input: ref('slvr_l1_country')
+        rows:
+          - record_id: 1
+            country_id: 183
+            country_name: "Germany"
+            iso2: "DE"
+            iso3: "DEU"
+            area: 357_022
+            population: 83_000_000
+            continent_names: "Europe"
+            data_source: "wikidata"
+          - record_id: 2
+            country_id: 43
+            country_name: "Turkey"
+            iso2: "TR"
+            iso3: "TUR"
+            area: 783_562
+            population: 85_000_000
+            continent_names: "Europe, Asia"
+            data_source: "wikidata"
+          - record_id: 3
+            country_id: 691
+            country_name: "Papua New Guinea"
+            iso2: "PG"
+            iso3: "PNG"
+            area: 462_840
+            population: 9_000_000
+            continent_names: "Insular Oceania"
+            data_source: "wikidata"
+      - input: ref('slvr_l2_continent_name_mapping')
+        rows:
+          - source_name: "Africa"
+            canonical_name: "Africa"
+          - source_name: "Asia"
+            canonical_name: "Asia"
+          - source_name: "Europe"
+            canonical_name: "Europe"
+          - source_name: "North America"
+            canonical_name: "North America"
+          - source_name: "South America"
+            canonical_name: "South America"
+          - source_name: "Antarctica"
+            canonical_name: "Antarctica"
+          - source_name: "Oceania"
+            canonical_name: "Oceania"
+          - source_name: "Insular Oceania"
+            canonical_name: "Oceania"
+      - input: ref('slvr_l2_continent')
+        rows:
+          - continent_id: 46
+            continent_name: "Europe"
+            area_km2: 10_180_000
+            population: 747_000_000
+            data_source: "wikidata"
+          - continent_id: 48
+            continent_name: "Asia"
+            area_km2: 44_580_000
+            population: 4_560_000_000
+            data_source: "wikidata"
+          - continent_id: 55643
+            continent_name: "Oceania"
+            area_km2: 8_525_989
+            population: 42_000_000
+            data_source: "wikidata"
+    expect:
+      rows:
+        - country_id: 183
+          continent_id: 46
+          data_source: "wikidata"
+        - country_id: 43
+          continent_id: 46
+          data_source: "wikidata"
+        - country_id: 43
+          continent_id: 48
+          data_source: "wikidata"
+        - country_id: 691
+          continent_id: 55643
+          data_source: "wikidata"
