@@ -5,6 +5,10 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.6.0
+
+- Add view naming and alias convention to `flyway/AGENTS.md`.
+
 ## 0.5.0
 
 - Add `slvr_l2.airport` (Flyway migration `V10`, dbt model `slvr_l2_airport`). Change `fetch_airports.rq` to require an
