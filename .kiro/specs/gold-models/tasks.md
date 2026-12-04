@@ -4,20 +4,13 @@
 
 This implementation creates the gold layer of the medallion architecture, implementing a dimensional model (Kimball methodology) with fact tables, dimension tables, bridge tables, and denormalized views. The gold layer consumes data from `slvr_l2` and organizes it into a star/snowflake schema optimized for analytical queries.
 
-The implementation follows the established pattern where Flyway creates all schema objects (tables and views), and dbt models populate them with transformed data. All changes will be delivered in a single PR with one minor version increment.
+The implementation follows the established pattern where Flyway creates all schema objects (tables and views), and dbt models populate them with transformed data. All changes will be delivered in a single PR, with VERSION and CHANGELOG updated incrementally at the end of each task.
 
 Each task is atomic and combines both Flyway migration and dbt model work for that entity, allowing for incremental review and validation.
 
 ## Tasks
 
-- [ ] 1. Update VERSION and CHANGELOG
-  - Increment VERSION from current value to next minor version (e.g., 0.3.0 → 0.4.0)
-  - Add new section in CHANGELOG.md under the new version number
-  - Include "Added" entries for gold layer dimensional model, fact/dimension/bridge tables, and denormalized view
-  - Follow "Keep a Changelog" format with clear, concise descriptions
-  - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
-
-- [ ] 2. Update AGENTS.md files with view naming conventions
+- [ ] 1. Update AGENTS.md files with view naming conventions
   - **flyway/AGENTS.md**: Add section under "Standards and conventions" documenting `vw_` prefix requirement
     - Specify that ALL database views MUST use `vw_` prefix to distinguish from tables
     - Include example: `CREATE VIEW gold.vw_airport_geography`
@@ -26,9 +19,13 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Specify that ALL view models MUST use `config(alias='vw_<entity>')` to match Flyway DDL
     - Include example: `gold_vw_airport_geography.sql` sets `alias='vw_airport_geography'` → `gold.vw_airport_geography`
     - Explain rationale: consistency between dbt model alias and Flyway-created view name
-  - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
+  - **Update VERSION and CHANGELOG**: 
+    - Increment VERSION from current value (patch increment for this task)
+    - Add/update section in CHANGELOG.md documenting the view naming convention addition
+    - Follow "Keep a Changelog" format with clear, concise descriptions
+  - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 9.1, 9.2, 9.3, 9.4, 9.5_
 
-- [ ] 3. Implement gold.continent dimension table
+- [ ] 2. Implement gold.continent dimension table
   - **Flyway migration (`flyway/init/V15__Create_gold_continent_table.sql`)**:
     - Define table with columns: `continent_id` (PK), `continent_name`, `area_km2`, `population`, `data_source`, `inserted_at`
     - Add CHECK constraints: `area_km2 >= 0`, `population >= 0`
@@ -43,9 +40,12 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Document model with schema-level and column-level descriptions
     - Add data tests: uniqueness on `continent_id`, not-null on required columns, range checks on `area_km2` and `population`
   - **Optional unit tests***: Add `unit_tests:` block with fixtures covering typical and edge cases
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 4.1, 4.2, 4.3, 4.4, 4.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
+  - **Update CHANGELOG**: 
+    - Add/update section in CHANGELOG.md documenting the gold.continent dimension table addition
+    - Follow "Keep a Changelog" format with clear, concise descriptions
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 4.1, 4.2, 4.3, 4.4, 4.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 4. Implement gold.country dimension table
+- [ ] 3. Implement gold.country dimension table
   - **Flyway migration (`flyway/init/V16__Create_gold_country_table.sql`)**:
     - Define table with columns: `country_id` (PK), `country_name`, `iso2`, `iso3`, `area_km2`, `population`, `data_source`, `inserted_at`
     - Add CHECK constraints: `area_km2 >= 0`, `population >= 0`
@@ -61,9 +61,12 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Document model with schema-level and column-level descriptions
     - Add data tests: uniqueness on `country_id`, not-null on required columns, range checks on `area_km2` and `population`
   - **Optional unit tests***: Add `unit_tests:` block with fixtures covering typical and edge cases (NULL optional attributes)
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
+  - **Update CHANGELOG**: 
+    - Add/update section in CHANGELOG.md documenting the gold.country dimension table addition
+    - Follow "Keep a Changelog" format with clear, concise descriptions
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 5. Implement gold.country_continent bridge table
+- [ ] 4. Implement gold.country_continent bridge table
   - **Flyway migration (`flyway/init/V17__Create_gold_country_continent_table.sql`)**:
     - Define table with columns: `country_id` (FK), `continent_id` (FK), `data_source`, `inserted_at`
     - Add composite primary key on `(country_id, continent_id)`
@@ -79,9 +82,12 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Document model with schema-level and column-level descriptions
     - Add data tests: composite uniqueness on `(country_id, continent_id)`, not-null on all columns, referential integrity tests for both foreign keys
   - **Optional unit tests***: Add `unit_tests:` block with fixture covering multi-continent country scenario
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
+  - **Update CHANGELOG**: 
+    - Add/update section in CHANGELOG.md documenting the gold.country_continent bridge table addition
+    - Follow "Keep a Changelog" format with clear, concise descriptions
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 6. Implement gold.airport fact table
+- [ ] 5. Implement gold.airport fact table
   - **Flyway migration (`flyway/init/V18__Create_gold_airport_table.sql`)**:
     - Define table with columns: `airport_id` (PK), `airport_name`, `iata_code`, `longitude`, `latitude`, `country_id` (FK), `data_source`, `inserted_at`
     - Add CHECK constraints: `-180 <= longitude <= 180`, `-90 <= latitude <= 90`
@@ -98,9 +104,12 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Document model with schema-level and column-level descriptions
     - Add data tests: uniqueness on `airport_id`, not-null on required columns (excluding nullable `iata_code`), referential integrity test for `country_id`, range checks on longitude/latitude
   - **Optional unit tests***: Add `unit_tests:` block with fixtures covering typical case, NULL `iata_code`, and coordinate boundary values
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
+  - **Update CHANGELOG**: 
+    - Add/update section in CHANGELOG.md documenting the gold.airport fact table addition
+    - Follow "Keep a Changelog" format with clear, concise descriptions
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 7. Implement gold.vw_airport_geography denormalized view
+- [ ] 6. Implement gold.vw_airport_geography denormalized view
   - **Flyway migration (`flyway/init/V19__Create_gold_vw_airport_geography_view.sql`)**:
     - Define view joining `gold.airport`, `gold.country`, `gold.country_continent`, `gold.continent`
     - Use INNER JOINs for denormalized hierarchy
@@ -116,9 +125,12 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Document view model with schema-level and column-level descriptions
     - Include lineage tracking via `ref()` calls in documentation
     - Note that one row per `(airport_id, continent_id)` combination is expected behavior for multi-continent countries
-  - _Requirements: 1.1, 1.2, 1.3, 1.9, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 7.1, 7.2, 7.7_
+  - **Update CHANGELOG**: 
+    - Add/update section in CHANGELOG.md documenting the gold.vw_airport_geography denormalized view addition
+    - Follow "Keep a Changelog" format with clear, concise descriptions
+  - _Requirements: 1.1, 1.2, 1.3, 1.9, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 7.1, 7.2, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 8. Final validation and PR preparation
+- [ ] 7. Final validation and PR preparation
   - Run full stack from repository root: `docker compose down -v --remove-orphans && docker compose up --build`
   - Verify entire pipeline completes successfully: postgres → flyway-init → data-ingestion → dbt
   - Check dbt logs for gold layer build: `docker compose logs dbt | grep -i "gold"`
@@ -132,12 +144,13 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
 
 ## Notes
 
-- Each task (3-7) is atomic and combines Flyway migration + dbt model + documentation/tests for that entity
+- Each task (2-6) is atomic and combines Flyway migration + dbt model + documentation/tests + VERSION/CHANGELOG updates for that entity
+- The CHANGELOG is updated at the end of each task (not upfront) to document incremental progress
 - Tasks marked with `*` are optional and can be skipped for faster MVP (applies to unit test sub-bullets only)
 - Each task references specific requirements for traceability
-- AGENTS.md updates are completed FIRST (task 2) to establish conventions before implementation
+- AGENTS.md updates are completed FIRST (task 1) to establish conventions before implementation
 - The implementation follows the established pattern: Flyway creates schema objects, dbt populates them
-- All changes are delivered in a single PR with one minor version increment
+- All changes are delivered in a single PR with multiple patch version increments (one per task)
 - The bridge table uses TRUNCATE strategy (not merge) due to mapping dependency
 - Property-based testing does NOT apply to this IaC feature (see design Testing Strategy section)
 - User will review each task individually, so intermediate checkpoints have been removed
@@ -148,11 +161,10 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
 {
   "waves": [
     { "id": 0, "tasks": ["1"] },
-    { "id": 1, "tasks": ["2"] },
-    { "id": 2, "tasks": ["3", "4"] },
-    { "id": 3, "tasks": ["5", "6"] },
-    { "id": 4, "tasks": ["7"] },
-    { "id": 5, "tasks": ["8"] }
+    { "id": 1, "tasks": ["2", "3"] },
+    { "id": 2, "tasks": ["4", "5"] },
+    { "id": 3, "tasks": ["6"] },
+    { "id": 4, "tasks": ["7"] }
   ]
 }
 ```
