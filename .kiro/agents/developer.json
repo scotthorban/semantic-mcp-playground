@@ -274,6 +274,19 @@
       {
         "capability": "shell",
         "match": [
+          "docker exec*postgres*psql*-c 'SELECT*",
+          "docker exec*postgres*psql*-c \"SELECT*",
+          "docker exec*postgres*psql*-c 'EXPLAIN*",
+          "docker exec*postgres*psql*-c \"EXPLAIN*",
+          "docker exec*postgres*psql*--command 'SELECT*",
+          "docker exec*postgres*psql*--command \"SELECT*"
+        ],
+        "effect": "allow",
+        "comment": "Read-only database queries via docker exec to postgres container"
+      },
+      {
+        "capability": "shell",
+        "match": [
           "git add*",
           "git commit*",
           "git push*",
