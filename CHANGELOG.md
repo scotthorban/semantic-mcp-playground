@@ -8,6 +8,8 @@ This project adheres to [semantic versioning](https://semver.org/).
 ## 0.6.0
 
 - Add view naming and alias convention to `flyway/AGENTS.md`.
+- Add an `etl-expert` Kiro agent designed for development.
+- Add `gold.continent` dimension table.
 
 ## 0.5.0
 

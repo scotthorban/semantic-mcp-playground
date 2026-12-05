@@ -10,7 +10,7 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
 
 ## Tasks
 
-- [ ] 1. Update AGENTS.md files with view naming conventions
+- [x] 1. Update AGENTS.md files with view naming conventions
   - **flyway/AGENTS.md**: Add section under "Standards and conventions" documenting `vw_` prefix requirement
     - Specify that ALL database views MUST use `vw_` prefix to distinguish from tables
     - Include example: `CREATE VIEW gold.vw_airport_geography`
@@ -25,7 +25,7 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Follow "Keep a Changelog" format with clear, concise descriptions
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 9.1, 9.2, 9.3, 9.4, 9.5_
 
-- [ ] 2. Implement gold.continent dimension table
+- [x] 2. Implement gold.continent dimension table
   - **Flyway migration (`flyway/init/V15__Create_gold_continent_table.sql`)**:
     - Define table with columns: `continent_id` (PK), `continent_name`, `area_km2`, `population`, `data_source`, `inserted_at`
     - Add CHECK constraints: `area_km2 >= 0`, `population >= 0`

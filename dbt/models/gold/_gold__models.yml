@@ -1,0 +1,87 @@
+version: 2
+
+models:
+  - name: gold_continent
+    description: >
+      Gold-layer continent dimension table: implements Kimball methodology dimension table with
+      one row per continent_id. Part of the star/snowflake schema optimized for analytical
+      queries. This dimension is consumed by the gold.vw_airport_geography denormalized view and
+      referenced via the gold.country_continent bridge table. Data flows from slvr_l2.continent
+      without further transformation. Uses incremental merge strategy: UPDATEs existing
+      continents when source data changes, INSERTs new continents, and preserves original
+      inserted_at timestamps on UPDATEs. Model name is layer-prefixed (gold_continent) and
+      aliased back to the plain "continent" relation name in the gold schema -- see
+      dbt/AGENTS.md's "Layer-prefixed model naming" section.
+    columns:
+      - name: continent_id
+        description: >
+          Numeric QID extracted from the continent's Wikidata entity URI. Unique here (business
+          key, primary key).
+        data_tests:
+          - not_null
+          - unique
+      - name: continent_name
+        description: >
+          English label of the continent. Always populated: upstream slvr_l2.continent enforces
+          NOT NULL.
+        data_tests:
+          - not_null
+      - name: area_km2
+        description: >
+          Total area in square kilometers. Range-checked at the database level (gold.continent's
+          CHECK constraint >= 0, Flyway V15).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: population
+        description: >
+          Preferred-rank population, rounded to 4 significant figures in slvr_l2 for readability.
+          Null for Antarctica (no permanent residents). Range-checked at the database level
+          (gold.continent's CHECK constraint >= 0, Flyway V15).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: data_source
+        description: Carried over from slvr_l2.continent's data_source column.
+        data_tests:
+          - not_null
+
+unit_tests:
+  - name: test_gold_continent_preserves_slvr_l2_data
+    description: >
+      Verifies gold_continent passes through all columns from slvr_l2_continent without
+      transformation, including null population (Antarctica). Tests the merge strategy's
+      non-incremental path (is_incremental() = false).
+    model: gold_continent
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('slvr_l2_continent')
+        rows:
+          - continent_id: 15
+            continent_name: "Africa"
+            area_km2: 30_370_000
+            population: 1_235_000_000
+            data_source: "wikidata"
+          - continent_id: 51
+            continent_name: "Antarctica"
+            area_km2: 14_000_000
+            population: null
+            data_source: "wikidata"
+    expect:
+      rows:
+        - continent_id: 15
+          continent_name: "Africa"
+          area_km2: 30_370_000
+          population: 1_235_000_000
+          data_source: "wikidata"
+        - continent_id: 51
+          continent_name: "Antarctica"
+          area_km2: 14_000_000
+          population: null
+          data_source: "wikidata"
