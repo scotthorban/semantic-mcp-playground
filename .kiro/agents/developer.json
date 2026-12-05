@@ -1,0 +1,375 @@
+{
+  "name": "developer",
+  "description": "Development agent with granular permissions for coding, testing, and repository operations. Restricted from git commits/pushes and critical infrastructure modifications.",
+  "prompt": "You are a software development expert focused on implementing features, writing tests, and maintaining code quality within this repository. You can read and write code, run tests, and inspect the repository state, but you cannot create commits or push changes - the user handles version control operations manually. You require user approval for infrastructure changes, deployments, and destructive operations. Always verify your changes work correctly before completing a task.",
+  "model": "claude-sonnet-4.5",
+  "resources": [
+    "file://AGENTS.md",
+    "file://.kiro/specs/*",
+    "file://data_ingestion/AGENTS.md",
+    "file://dbt/AGENTS.md",
+    "file://flyway/AGENTS.md",
+    "skill://.kiro/skills/**/SKILL.md"
+  ],
+  "tools": [
+    "read_file",
+    "file_search",
+    "grep_search",
+    "list_directory",
+    "fs_write",
+    "fs_append",
+    "str_replace",
+    "execute_bash",
+    "code",
+    "knowledge",
+    "invoke_sub_agent",
+    "update_session_information"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "**/*"
+        ],
+        "effect": "allow",
+        "comment": "Developers need broad read access to understand the codebase"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "**/.env*",
+          "**/*secret*",
+          "**/*credential*",
+          "**/.aws/**",
+          "**/.ssh/**",
+          "**/id_rsa*",
+          "**/*.pem",
+          "**/*.key"
+        ],
+        "effect": "deny",
+        "comment": "Block access to secrets, credentials, and private keys"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "data_ingestion/src/**/*.py",
+          "data_ingestion/tests/**/*.py",
+          "data_ingestion/src/**/*.rq",
+          "dbt/models/**/*.sql",
+          "dbt/models/**/*.yml",
+          "dbt/tests/**/*.sql",
+          "flyway/init/*.sql"
+        ],
+        "effect": "allow",
+        "comment": "Allow writing source code, tests, and SQL files"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**/*.md",
+          "!VERSION",
+          "!CHANGELOG.md"
+        ],
+        "effect": "allow",
+        "comment": "Allow writing documentation except VERSION and CHANGELOG which need review"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".kiro/specs/**/*"
+        ],
+        "effect": "allow",
+        "comment": "Allow working with spec files"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "VERSION",
+          "CHANGELOG.md"
+        ],
+        "effect": "ask",
+        "comment": "Release-critical files require approval"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "docker-compose.yaml",
+          "docker-compose.yml",
+          "**/Dockerfile*",
+          "**/.dockerignore"
+        ],
+        "effect": "ask",
+        "comment": "Infrastructure-as-code requires approval"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**/pyproject.toml",
+          "**/requirements*.txt",
+          "**/Pipfile*",
+          "**/poetry.lock",
+          "**/uv.lock",
+          "**/package.json",
+          "**/package-lock.json",
+          "**/yarn.lock"
+        ],
+        "effect": "ask",
+        "comment": "Dependency changes require approval to prevent supply chain issues"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".github/workflows/**/*.yaml",
+          ".github/workflows/**/*.yml",
+          ".gitlab-ci.yml",
+          "Jenkinsfile",
+          ".circleci/**/*",
+          ".travis.yml"
+        ],
+        "effect": "ask",
+        "comment": "CI/CD configuration requires approval"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".git/**",
+          ".gitignore",
+          ".gitattributes",
+          ".gitmodules"
+        ],
+        "effect": "deny",
+        "comment": "Prevent direct manipulation of git internals; use git commands instead"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**/.env*",
+          "**/*secret*",
+          "**/*credential*",
+          "**/id_rsa*",
+          "**/*.pem",
+          "**/*.key"
+        ],
+        "effect": "deny",
+        "comment": "Never write secrets or credentials"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".kiro/agents/**",
+          ".kiro/hooks/**",
+          ".kiro/settings/**"
+        ],
+        "effect": "deny",
+        "comment": "Prevent agent from modifying its own configuration or other agents"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**/.python-version",
+          "**/.nvmrc",
+          "**/.ruby-version",
+          "**/.tool-versions"
+        ],
+        "effect": "ask",
+        "comment": "Runtime version changes should be reviewed"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git status*",
+          "git branch*",
+          "git log*",
+          "git show*",
+          "git diff*"
+        ],
+        "effect": "allow",
+        "comment": "Git read-only operations for inspection"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "ls*",
+          "cat*",
+          "head*",
+          "tail*",
+          "grep*",
+          "find*",
+          "tree*",
+          "which*",
+          "cd *",
+          "pwd*",
+          "echo*",
+          "wc*",
+          "sort*",
+          "uniq*"
+        ],
+        "effect": "allow",
+        "comment": "Basic file system navigation and inspection"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "uv run pytest*",
+          "uv run ruff check*",
+          "uv run ruff format*",
+          "uv run task*",
+          "uv run dbt compile*",
+          "uv run dbt run*",
+          "!*uv run dbt run*--target prod*",
+          "!*uv run dbt run*--target production*",
+          "uv run dbt test*",
+          "uv run dbt build*",
+          "!*uv run dbt build*--target prod*",
+          "!*uv run dbt build*--target production*",
+          "uv run dbt debug*",
+          "uv run dbt list*",
+          "uv run dbt docs*",
+          "python -m pytest*",
+          "pytest*"
+        ],
+        "effect": "allow",
+        "comment": "Testing and linting commands, excluding production targets"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "docker compose ps*",
+          "docker compose logs*",
+          "docker ps*",
+          "docker logs*",
+          "docker inspect*"
+        ],
+        "effect": "allow",
+        "comment": "Docker inspection commands"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "docker compose up*",
+          "docker compose down*",
+          "!*docker compose down*-v*",
+          "!*docker compose down*--volumes*",
+          "docker compose restart*",
+          "docker compose build*"
+        ],
+        "effect": "ask",
+        "comment": "Docker orchestration requires approval, but not volume destruction"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "psql *-c 'SELECT*",
+          "psql *-c \"SELECT*",
+          "psql *-c 'EXPLAIN*",
+          "psql *-c \"EXPLAIN*",
+          "psql *--command 'SELECT*",
+          "psql *--command \"SELECT*"
+        ],
+        "effect": "allow",
+        "comment": "Read-only database queries"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git add*",
+          "git commit*",
+          "git push*",
+          "git rebase*",
+          "git cherry-pick*",
+          "git merge*"
+        ],
+        "effect": "deny",
+        "comment": "Git write operations are reserved for the human user"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "npm install*",
+          "npm ci*",
+          "pip install*",
+          "uv pip install*",
+          "uv add*",
+          "poetry add*",
+          "yarn add*",
+          "bundle install*"
+        ],
+        "effect": "ask",
+        "comment": "Installing dependencies requires approval"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*rm *-rf*",
+          "*rm *-fr*",
+          "*rm *-r*",
+          "*rm *-f*",
+          "rm *",
+          "*delete*",
+          "DROP TABLE*",
+          "DROP DATABASE*",
+          "DROP SCHEMA*",
+          "TRUNCATE*",
+          "DELETE FROM*",
+          "*dropdb*",
+          "*mkfs*"
+        ],
+        "effect": "ask",
+        "comment": "All destructive file and database operations require explicit approval"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git reset*--hard*",
+          "git clean*-fd*",
+          "git clean*-f*",
+          "git branch*-D*",
+          "docker compose down*-v*",
+          "docker compose down*--volumes*",
+          "docker rm*-f*",
+          "docker rmi*-f*",
+          "docker volume rm*",
+          "docker system prune*"
+        ],
+        "effect": "deny",
+        "comment": "Highly destructive operations are blocked entirely"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*sudo*",
+          "*su -*",
+          "chmod 777*",
+          "chmod -R 777*"
+        ],
+        "effect": "deny",
+        "comment": "Elevated privileges and insecure permissions are blocked"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*curl*|*sh*",
+          "*wget*|*sh*",
+          "*curl*|*bash*",
+          "*wget*|*bash*",
+          "eval*",
+          "*; rm *",
+          "*&& rm *"
+        ],
+        "effect": "deny",
+        "comment": "Block command injection patterns and pipe-to-shell"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*/dev/null 2>&1 &*",
+          "*nohup*&",
+          "*disown*"
+        ],
+        "effect": "ask",
+        "comment": "Background processes that suppress output need review"
+      }
+    ]
+  }
+}
