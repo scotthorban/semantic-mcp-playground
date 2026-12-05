@@ -50,6 +50,67 @@ models:
         data_tests:
           - not_null
 
+  - name: gold_country
+    description: >
+      Gold-layer country dimension table: implements Kimball methodology dimension table with
+      one row per country_id. Part of the star/snowflake schema optimized for analytical
+      queries. This dimension is consumed by the gold.vw_airport_geography denormalized view and
+      the gold.airport fact table (via foreign key on country_id). The relationship to
+      gold.continent is modeled via the gold.country_continent bridge table (many-to-many),
+      following the snowflake pattern. Data flows from slvr_l2.country without further
+      transformation. Uses incremental merge strategy: UPDATEs existing countries when source
+      data changes, INSERTs new countries, and preserves original inserted_at timestamps on
+      UPDATEs. Model name is layer-prefixed (gold_country) and aliased back to the plain
+      "country" relation name in the gold schema -- see dbt/AGENTS.md's "Layer-prefixed model
+      naming" section.
+    columns:
+      - name: country_id
+        description: >
+          Numeric QID extracted from the country's Wikidata entity URI. Unique here (business
+          key, primary key).
+        data_tests:
+          - not_null
+          - unique
+      - name: country_name
+        description: >
+          English label of the country. Always populated: upstream slvr_l2.country enforces
+          NOT NULL.
+        data_tests:
+          - not_null
+      - name: iso2
+        description: >
+          ISO 3166-1 alpha-2 country code. Always populated: upstream slvr_l2.country enforces
+          NOT NULL.
+        data_tests:
+          - not_null
+      - name: iso3
+        description: >
+          ISO 3166-1 alpha-3 country code. Optional in source data (may be null for some
+          territories).
+      - name: area_km2
+        description: >
+          Total area in square kilometers. Range-checked at the database level (gold.country's
+          CHECK constraint >= 0, Flyway V16). May be null if area data is unavailable in source.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: population
+        description: >
+          Preferred-rank population, rounded to 4 significant figures in slvr_l2 for readability.
+          May be null if population data is unavailable in source. Range-checked at the database
+          level (gold.country's CHECK constraint >= 0, Flyway V16).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                inclusive: true
+      - name: data_source
+        description: Carried over from slvr_l2.country's data_source column.
+        data_tests:
+          - not_null
+
 unit_tests:
   - name: test_gold_continent_preserves_slvr_l2_data
     description: >
@@ -83,5 +144,48 @@ unit_tests:
         - continent_id: 51
           continent_name: "Antarctica"
           area_km2: 14_000_000
+          population: null
+          data_source: "wikidata"
+
+  - name: test_gold_country_preserves_slvr_l2_data
+    description: >
+      Verifies gold_country passes through all columns from slvr_l2_country without
+      transformation, including null optional attributes (iso3, area_km2, population). Tests the
+      merge strategy's non-incremental path (is_incremental() = false).
+    model: gold_country
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('slvr_l2_country')
+        rows:
+          - country_id: 414
+            country_name: "Argentina"
+            iso2: "AR"
+            iso3: "ARG"
+            area_km2: 2_780_000
+            population: 46_230_000
+            data_source: "wikidata"
+          - country_id: 884
+            country_name: "South Korea"
+            iso2: "KR"
+            iso3: null
+            area_km2: null
+            population: null
+            data_source: "wikidata"
+    expect:
+      rows:
+        - country_id: 414
+          country_name: "Argentina"
+          iso2: "AR"
+          iso3: "ARG"
+          area_km2: 2_780_000
+          population: 46_230_000
+          data_source: "wikidata"
+        - country_id: 884
+          country_name: "South Korea"
+          iso2: "KR"
+          iso3: null
+          area_km2: null
           population: null
           data_source: "wikidata"
