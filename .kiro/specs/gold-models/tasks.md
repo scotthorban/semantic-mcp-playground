@@ -45,7 +45,7 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Follow "Keep a Changelog" format with clear, concise descriptions
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 4.1, 4.2, 4.3, 4.4, 4.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 3. Implement gold.country dimension table
+- [x] 3. Implement gold.country dimension table
   - **Flyway migration (`flyway/init/V16__Create_gold_country_table.sql`)**:
     - Define table with columns: `country_id` (PK), `country_name`, `iso2`, `iso3`, `area_km2`, `population`, `data_source`, `inserted_at`
     - Add CHECK constraints: `area_km2 >= 0`, `population >= 0`
