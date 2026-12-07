@@ -87,7 +87,7 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Follow "Keep a Changelog" format with clear, concise descriptions
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 5. Implement gold.airport fact table
+- [x] 5. Implement gold.airport fact table
   - **Flyway migration (`flyway/init/V18__Create_gold_airport_table.sql`)**:
     - Define table with columns: `airport_id` (PK), `airport_name`, `iata_code`, `longitude`, `latitude`, `country_id` (FK), `data_source`, `inserted_at`
     - Add CHECK constraints: `-180 <= longitude <= 180`, `-90 <= latitude <= 90`
@@ -109,7 +109,7 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Follow "Keep a Changelog" format with clear, concise descriptions
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 6. Final validation and PR preparation
+- [x] 6. Final validation and PR preparation
   - Run full stack from repository root: `docker compose down -v --remove-orphans && docker compose up --build`
   - Verify entire pipeline completes successfully: postgres → flyway-init → data-ingestion → dbt
   - Check dbt logs for gold layer build: `docker compose logs dbt | grep -i "gold"`
