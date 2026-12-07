@@ -109,34 +109,13 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Follow "Keep a Changelog" format with clear, concise descriptions
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 6. Implement gold.vw_airport_geography denormalized view
-  - **Flyway migration (`flyway/init/V19__Create_gold_vw_airport_geography_view.sql`)**:
-    - Define view joining `gold.airport`, `gold.country`, `gold.country_continent`, `gold.continent`
-    - Use INNER JOINs for denormalized hierarchy
-    - Include columns: `airport_id`, `airport_name`, `iata_code`, `longitude`, `latitude`, `country_id`, `country_name`, `iso2`, `iso3`, `continent_id`, `continent_name`
-    - Use `vw_` prefix for view name as per naming convention
-    - Include header comment explaining denormalized view purpose and join logic
-  - **dbt model (`dbt/models/gold/gold_vw_airport_geography.sql`)**:
-    - Join `ref('gold_airport')`, `ref('gold_country')`, `ref('gold_country_continent')`, `ref('gold_continent')` using INNER JOINs
-    - Use `materialized='view'` (not table)
-    - Set `config(materialized='view', alias='vw_airport_geography', schema='gold', tags=['gold', 'wikidata'])`
-    - Select columns: `airport_id`, `airport_name`, `iata_code`, `longitude`, `latitude`, `country_id`, `country_name`, `iso2`, `iso3`, `continent_id`, `continent_name`
-  - **Documentation**: Update `dbt/models/gold/_gold__models.yml`
-    - Document view model with schema-level and column-level descriptions
-    - Include lineage tracking via `ref()` calls in documentation
-    - Note that one row per `(airport_id, continent_id)` combination is expected behavior for multi-continent countries
-  - **Update CHANGELOG**: 
-    - Add/update section in CHANGELOG.md documenting the gold.vw_airport_geography denormalized view addition
-    - Follow "Keep a Changelog" format with clear, concise descriptions
-  - _Requirements: 1.1, 1.2, 1.3, 1.9, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 7.1, 7.2, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
-
-- [ ] 7. Final validation and PR preparation
+- [ ] 6. Final validation and PR preparation
   - Run full stack from repository root: `docker compose down -v --remove-orphans && docker compose up --build`
   - Verify entire pipeline completes successfully: postgres → flyway-init → data-ingestion → dbt
   - Check dbt logs for gold layer build: `docker compose logs dbt | grep -i "gold"`
-  - Inspect gold schema in postgres: `docker exec -it <postgres_container> psql -U postgres -d postgres -c "\dt gold.*; \dv gold.*"`
+  - Inspect gold schema in postgres: `docker exec -it <postgres_container> psql -U postgres -d postgres -c "\dt gold.*"`
   - From `dbt/` directory, run `uv run dbt test --select tag:gold` and verify all data tests pass
-  - Query `gold.vw_airport_geography` and verify denormalized results with full hierarchy
+  - Query gold tables to verify dimensional model is correctly populated
   - Verify VERSION was incremented and CHANGELOG has new section matching VERSION
   - Confirm all AGENTS.md updates are committed
   - Ensure all tests pass, ask the user if questions arise.
@@ -144,7 +123,7 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
 
 ## Notes
 
-- Each task (2-6) is atomic and combines Flyway migration + dbt model + documentation/tests + VERSION/CHANGELOG updates for that entity
+- Each task (2-5) is atomic and combines Flyway migration + dbt model + documentation/tests + VERSION/CHANGELOG updates for that entity
 - The CHANGELOG is updated at the end of each task (not upfront) to document incremental progress
 - Tasks marked with `*` are optional and can be skipped for faster MVP (applies to unit test sub-bullets only)
 - Each task references specific requirements for traceability
@@ -163,8 +142,7 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     { "id": 0, "tasks": ["1"] },
     { "id": 1, "tasks": ["2", "3"] },
     { "id": 2, "tasks": ["4", "5"] },
-    { "id": 3, "tasks": ["6"] },
-    { "id": 4, "tasks": ["7"] }
+    { "id": 3, "tasks": ["6"] }
   ]
 }
 ```
