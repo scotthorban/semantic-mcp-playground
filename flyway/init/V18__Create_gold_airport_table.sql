@@ -2,14 +2,6 @@
 --
 -- This is a fact table in the dimensional model, containing detailed airport information with a
 -- foreign key reference to the gold.country dimension. Each row represents one airport.
---
--- The longitude/latitude columns are constrained to valid geographic coordinate ranges
--- (-180 to 180 for longitude, -90 to 90 for latitude).
---
--- The country_id foreign key enforces referential integrity with the gold.country dimension table,
--- allowing navigation from airport facts to country and (via the bridge table) continent dimensions.
---
--- iata_code is nullable (not all airports have IATA codes).
 
 CREATE TABLE gold.airport (
     airport_id  BIGINT         PRIMARY KEY,
