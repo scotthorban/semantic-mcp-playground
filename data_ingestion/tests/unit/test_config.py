@@ -17,8 +17,8 @@ class TestDbSettings:
 
         assert settings.host == "localhost"
         assert settings.port == 5432
-        assert settings.user == "postgres"
-        assert settings.password.get_secret_value() == "postgres"
+        assert settings.user == "data_ingestion_user"
+        assert settings.password.get_secret_value() == "data_ingestion_user"
         assert settings.database == "postgres"
 
     def test_env_var_overrides(self, monkeypatch: pytest.MonkeyPatch) -> None:

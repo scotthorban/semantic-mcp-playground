@@ -5,15 +5,21 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.7.0
+
+- Add role-based access control with three service-specific database roles (`data_ingestion_user`,
+  `dbt_user`, `mcp_user`) implementing least-privilege permissions for the medallion architecture.
+- Document the RBAC model in `AGENTS.md` files.
+
 ## 0.6.0
 
 - Add view naming and alias convention to `flyway/AGENTS.md`.
 - Add an `developer` Kiro agent designed for development.
 - Add the following gold database tables & dbt models:
-  - `gold.continent`
-  - `gold.country`
-  - `gold.country_continent`
-  - `gold.airport`
+    - `gold.continent`
+    - `gold.country`
+    - `gold.country_continent`
+    - `gold.airport`
 
 ## 0.5.0
 

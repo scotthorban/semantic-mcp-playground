@@ -11,6 +11,10 @@ and loads it into the Postgres bronze layer (`brnz` schema) created by the `flyw
 Every fetcher does a full truncate-and-reload of its target table on each run; there is no
 incremental/append logic.
 
+The service runs as the `data_ingestion_user` database role, which has read-write access to the
+`brnz` schema only (least-privilege). It cannot access silver or gold layers. See `../AGENTS.md`
+for the full database role model.
+
 ## Architecture
 
 The package follows a shared-pipeline-plus-thin-fetchers design. Read these in dependency order:
