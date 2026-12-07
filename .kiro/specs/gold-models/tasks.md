@@ -66,7 +66,7 @@ Each task is atomic and combines both Flyway migration and dbt model work for th
     - Follow "Keep a Changelog" format with clear, concise descriptions
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 4. Implement gold.country_continent bridge table
+- [x] 4. Implement gold.country_continent bridge table
   - **Flyway migration (`flyway/init/V17__Create_gold_country_continent_table.sql`)**:
     - Define table with columns: `country_id` (FK), `continent_id` (FK), `data_source`, `inserted_at`
     - Add composite primary key on `(country_id, continent_id)`

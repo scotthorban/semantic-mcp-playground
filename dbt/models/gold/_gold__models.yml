@@ -50,6 +50,51 @@ models:
         data_tests:
           - not_null
 
+  - name: gold_country_continent
+    description: >
+      Gold-layer country-continent bridge table: resolves the many-to-many relationship between
+      countries and continents (e.g., transcontinental countries like Russia, Turkey, France).
+      Follows the Kimball dimensional modeling pattern for bridge tables. Each row represents one
+      (country_id, continent_id) pair with foreign keys to both gold.country and gold.continent
+      dimensions. Used by gold.vw_airport_geography to denormalize the full hierarchy. Data flows
+      from slvr_l2.country_continent without transformation. Uses TRUNCATE-and-reload strategy
+      (incremental append with pre_hook) rather than merge because this is a mapping table where
+      the entire set of relationships should be refreshed atomically on each run. Model name is
+      layer-prefixed (gold_country_continent) and aliased back to the plain "country_continent"
+      relation name in the gold schema -- see dbt/AGENTS.md's "Layer-prefixed model naming"
+      section.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - country_id
+            - continent_id
+    columns:
+      - name: country_id
+        description: >
+          Foreign key to gold.country dimension. Part of composite primary key (country_id,
+          continent_id). Referential integrity enforced by Flyway V17 foreign key constraint.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('gold_country')
+              field: country_id
+      - name: continent_id
+        description: >
+          Foreign key to gold.continent dimension. Part of composite primary key (country_id,
+          continent_id). Referential integrity enforced by Flyway V17 foreign key constraint.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('gold_continent')
+              field: continent_id
+      - name: data_source
+        description: Carried over from slvr_l2.country_continent's data_source column.
+        data_tests:
+          - not_null
+      - name: inserted_at
+        description: >
+          Timestamp set to now() on each run. Not preserved across runs (TRUNCATE strategy).
+
   - name: gold_country
     description: >
       Gold-layer country dimension table: implements Kimball methodology dimension table with
@@ -188,4 +233,34 @@ unit_tests:
           iso3: null
           area_km2: null
           population: null
+          data_source: "wikidata"
+
+  - name: test_gold_country_continent_multi_continent_country
+    description: >
+      Verifies gold_country_continent passes through multi-continent country relationships from
+      slvr_l2_country_continent (e.g., transcontinental countries like France with territory in
+      both Europe and South America). Tests typical many-to-many bridge table scenario.
+    model: gold_country_continent
+    given:
+      - input: ref('slvr_l2_country_continent')
+        rows:
+          - country_id: 142
+            continent_id: 48
+            data_source: "wikidata"
+          - country_id: 142
+            continent_id: 18
+            data_source: "wikidata"
+          - country_id: 414
+            continent_id: 18
+            data_source: "wikidata"
+    expect:
+      rows:
+        - country_id: 142
+          continent_id: 48
+          data_source: "wikidata"
+        - country_id: 142
+          continent_id: 18
+          data_source: "wikidata"
+        - country_id: 414
+          continent_id: 18
           data_source: "wikidata"

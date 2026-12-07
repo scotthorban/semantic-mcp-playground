@@ -11,6 +11,7 @@ This project adheres to [semantic versioning](https://semver.org/).
 - Add an `developer` Kiro agent designed for development.
 - Add `gold.continent` dimension table & dbt model.
 - Add `gold.country` dimension table & dbt model.
+- Add `gold.country_continent` bridge table and dbt model.
 
 ## 0.5.0
 
