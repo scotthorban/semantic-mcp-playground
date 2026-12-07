@@ -16,7 +16,7 @@
 -- where the entire set of relationships should be refreshed atomically on each run.
 --
 -- Source: slvr_l2.country_continent
--- Target: gold.country_continent (created by Flyway V17)
+-- Target: gold.country_continent
 
 SELECT
     country_id,
