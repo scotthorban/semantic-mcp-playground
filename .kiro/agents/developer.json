@@ -250,8 +250,8 @@
         "match": [
           "docker compose up*",
           "docker compose down*",
-          "!*docker compose down*-v*",
-          "!*docker compose down*--volumes*",
+          "docker compose down*-v*",
+          "docker compose down*--volumes*",
           "docker compose restart*",
           "docker compose build*"
         ],
@@ -339,8 +339,6 @@
           "git clean*-fd*",
           "git clean*-f*",
           "git branch*-D*",
-          "docker compose down*-v*",
-          "docker compose down*--volumes*",
           "docker rm*-f*",
           "docker rmi*-f*",
           "docker volume rm*",
