@@ -1,5 +1,7 @@
-# Connection settings read from the same DB_* environment variables as data_ingestion, with the
-# same defaults (the local Postgres container). Override the variables to target another database.
+# Connection settings read from the same DB_* environment variables as data_ingestion. The default
+# user is dbt_user, a role with read-only access to bronze and read-write access to silver/gold
+# (least-privilege). Override DB_USER and DB_PASSWORD to use a different role, e.g. postgres for
+# administrative tasks outside the normal dbt build workflow.
 semantic_mcp_playground:
   target: local
   outputs:
@@ -7,8 +9,8 @@ semantic_mcp_playground:
       type: postgres
       host: "{{ env_var('DB_HOST', 'localhost') }}"
       port: "{{ env_var('DB_PORT', '5432') | as_number }}"
-      user: "{{ env_var('DB_USER', 'postgres') }}"
-      password: "{{ env_var('DB_PASSWORD', 'postgres') }}"
+      user: "{{ env_var('DB_USER', 'dbt_user') }}"
+      password: "{{ env_var('DB_PASSWORD', 'dbt_user') }}"
       dbname: "{{ env_var('DB_DATABASE', 'postgres') }}"
       # dbt requires a default schema. No models exist yet; this is the first schema dbt will
       # write to once staging models are added. It is created by Flyway (V01), not by dbt.

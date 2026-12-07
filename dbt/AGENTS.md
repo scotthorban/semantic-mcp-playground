@@ -14,6 +14,11 @@ first `models/slvr_l2/` model (`slvr_l2_airport`) that deduplicates and further 
 `slvr_l1` model's output. There are no `gold` models yet, and `slvr_l1`/`slvr_l2` for `continent`
 and `country` are still pending.
 
+The service runs as the `dbt_user` database role, which has read-only access to `brnz` and
+read-write access to `slvr_l1`, `slvr_l2`, and `gold` schemas (least-privilege). It cannot write
+to bronze. The role includes `TRUNCATE` privilege required by dbt models using the
+`pre_hook='TRUNCATE TABLE'` strategy. See `../AGENTS.md` for the full database role model.
+
 ## Ownership boundary with Flyway
 
 Flyway creates every table, in every layer (see `../flyway/AGENTS.md`). dbt never creates schema

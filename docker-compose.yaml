@@ -34,8 +34,8 @@ services:
     environment:
       - DB_HOST=postgres
       - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
+      - DB_USER=data_ingestion_user
+      - DB_PASSWORD=data_ingestion_user
       - DB_DATABASE=postgres
     depends_on:
       flyway-init:
@@ -48,8 +48,8 @@ services:
     environment:
       - DB_HOST=postgres
       - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
+      - DB_USER=dbt_user
+      - DB_PASSWORD=dbt_user
       - DB_DATABASE=postgres
     depends_on:
       flyway-init:
@@ -67,8 +67,8 @@ services:
     environment:
       - DB_HOST=postgres
       - DB_PORT=5432
-      - DB_USER=postgres
-      - DB_PASSWORD=postgres
+      - DB_USER=dbt_user
+      - DB_PASSWORD=dbt_user
       - DB_DATABASE=postgres
     depends_on:
       dbt:
