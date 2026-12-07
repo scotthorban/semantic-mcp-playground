@@ -16,6 +16,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class DbSettings(BaseSettings):
     """Postgres connection settings, read from `DB_*` environment variables.
 
+    The default user is `data_ingestion_user`, a role with read-write access to the bronze layer
+    only (least-privilege). Override `DB_USER` and `DB_PASSWORD` to use a different role, e.g.
+    `postgres` for administrative tasks outside the normal ingestion pipeline.
+
     Attributes:
         host: Hostname or IP address of the Postgres server.
         port: Port the Postgres server is listening on.
@@ -28,8 +32,8 @@ class DbSettings(BaseSettings):
 
     host: str = "localhost"
     port: int = 5432
-    user: str = "postgres"
-    password: SecretStr = SecretStr(secret_value="postgres")  # noqa: S106
+    user: str = "data_ingestion_user"
+    password: SecretStr = SecretStr(secret_value="data_ingestion_user")  # noqa: S106
     database: str = "postgres"
 
     @property

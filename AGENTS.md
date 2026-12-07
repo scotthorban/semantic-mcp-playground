@@ -71,6 +71,22 @@ convention.
 
 ## Cross-cutting conventions
 
+- **Database Roles and Permissions**: the database uses a least-privilege role-based access
+  control model with three service-specific roles, created by Flyway migration `V19`:
+    - `data_ingestion_user` — read-write access to `brnz` schema only. Used by the
+      `data-ingestion` service to load reference data from external sources into bronze tables.
+    - `dbt_user` — read-only access to `brnz`, read-write access to `slvr_l1`, `slvr_l2`, and
+      `gold` schemas. Used by the `dbt` service to transform bronze data into silver/gold layers.
+      Includes `TRUNCATE` privilege required by dbt models using the `pre_hook='TRUNCATE TABLE'`
+      strategy.
+    - `mcp_user` — read-only access to `gold` schema (tables and views). Intended for future MCP
+      servers that expose the gold layer for semantic queries.
+  - Flyway continues running as the `postgres` superuser (required for schema DDL and migrations).
+    Each service role has only the permissions it requires; a misconfigured query or bug cannot
+    access data outside the service's intended scope. Default privileges ensure future tables
+    created by Flyway automatically inherit the correct permissions for each role. To override a
+    service's role (e.g., to use `postgres` for administrative tasks), set the `DB_USER` and
+    `DB_PASSWORD` environment variables for that service in `docker-compose.yaml` or locally.
 - **Changelog**: update `CHANGELOG.md` for any behaviour change in `data_ingestion` or the schema,
   following the existing Keep a Changelog / semver style already used in the file. Each release
   needs a `## <VERSION>` heading (for example `## 0.2.0`) that matches `VERSION`. The release
