@@ -114,7 +114,11 @@ first. Do not rely on dbt's default table/view materializations to create it.
     `alias='airport'`) so the physical Postgres relation stays the plain entity name Flyway
     created (`slvr_l1.airport`, `slvr_l2.airport`) -- the layer prefix exists only in the dbt
     model name/file, for `ref()` and docs-lineage disambiguation. The alias is visible explicitly
-    in dbt docs' relation details, not hidden.
+    in dbt docs' relation details, not hidden. **For view models**, use `config(alias='vw_<entity>')` 
+    to match the `vw_` prefix that Flyway uses for all database views (e.g. a model file
+    `gold_vw_airport_geography.sql` would set `alias='vw_airport_geography'` to materialize as
+    `gold.vw_airport_geography`). The `vw_` prefix distinguishes views from tables and must be
+    consistent between the Flyway DDL and the dbt model alias.
   - **`schema`**: any model materializing outside the profile's default schema (`slvr_l1`, per
     `profiles.yml`) must set `config(schema='<schema>')`, e.g. `schema='slvr_l2'`. This only
     resolves to the schema given, rather than being concatenated onto the default

@@ -60,6 +60,13 @@ type error).
 
 ## Standards and conventions
 
+- **View naming**: ALL database views MUST use the `vw_` prefix to distinguish them from physical
+  tables. This applies to views in every schema (`brnz`, `slvr_l1`, `slvr_l2`, `gold`). For
+  example, a denormalized airport geography view in the gold layer would be named
+  `gold.vw_airport_geography`, not `gold.airport_geography`. The `vw_` prefix provides visual
+  distinction at a glance between views (virtual, computed on query) and tables (physical,
+  persisted storage), which is critical when reasoning about performance, storage, and
+  dependencies. When creating a view, use `CREATE VIEW <schema>.vw_<entity> AS ...`.
 - **File naming**: `V<NN>__<Description>.sql`, where `<NN>` is a zero-padded, strictly sequential
   integer (`V01`, `V02`, ... `V09`, next is `V10`) and `<Description>` uses
   `Underscore_Separated_Words` describing the change (e.g. `Create_brnz_country_table`,
