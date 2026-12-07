@@ -156,6 +156,77 @@ models:
         data_tests:
           - not_null
 
+  - name: gold_airport
+    description: >
+      Gold-layer airport fact table: implements Kimball methodology fact table with one row per
+      airport_id. Part of the star/snowflake schema optimized for analytical queries. This fact
+      table is consumed by the gold.vw_airport_geography denormalized view and contains a foreign
+      key reference to gold.country (which connects to gold.continent via the
+      gold.country_continent bridge table). Data flows from slvr_l2.airport via INNER JOIN to
+      gold.country, excluding airports with NULL country_id, NULL coordinates (longitude/latitude),
+      or whose country_id does not exist in gold.country (enforced by NOT NULL and foreign key
+      constraints in Flyway V18). Uses incremental merge strategy: UPDATEs existing airports when
+      source data changes, INSERTs new airports, and preserves original inserted_at timestamps on
+      UPDATEs. Model name is layer-prefixed (gold_airport) and aliased back to the plain "airport"
+      relation name in the gold schema -- see dbt/AGENTS.md's "Layer-prefixed model naming"
+      section.
+    columns:
+      - name: airport_id
+        description: >
+          Numeric QID extracted from the airport's Wikidata entity URI. Unique here (business key,
+          primary key).
+        data_tests:
+          - not_null
+          - unique
+      - name: airport_name
+        description: >
+          English label of the airport. Always populated: upstream slvr_l2.airport enforces
+          NOT NULL.
+        data_tests:
+          - not_null
+      - name: iata_code
+        description: >
+          IATA airport code (3-letter). Optional in source data (many airports lack IATA codes).
+      - name: longitude
+        description: >
+          Longitude in decimal degrees, extracted from WKT Point coordinates in slvr_l2. Valid
+          range: -180 to 180. Range-checked at the database level (gold.airport's CHECK constraint,
+          Flyway V18).
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -180
+                max_value: 180
+                inclusive: true
+      - name: latitude
+        description: >
+          Latitude in decimal degrees, extracted from WKT Point coordinates in slvr_l2. Valid
+          range: -90 to 90. Range-checked at the database level (gold.airport's CHECK constraint,
+          Flyway V18).
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: -90
+                max_value: 90
+                inclusive: true
+      - name: country_id
+        description: >
+          Foreign key to gold.country dimension. Always populated (NULL country_id rows from
+          slvr_l2.airport are filtered out in this model; Flyway V18 enforces NOT NULL constraint
+          and foreign key to gold.country). Referential integrity enforced by Flyway V18 foreign
+          key constraint.
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('gold_country')
+              field: country_id
+      - name: data_source
+        description: Carried over from slvr_l2.airport's data_source column.
+        data_tests:
+          - not_null
+
 unit_tests:
   - name: test_gold_continent_preserves_slvr_l2_data
     description: >
@@ -263,4 +334,129 @@ unit_tests:
           data_source: "wikidata"
         - country_id: 414
           continent_id: 18
+          data_source: "wikidata"
+
+  - name: test_gold_airport_typical_case
+    description: >
+      Verifies gold_airport passes through airport data from slvr_l2_airport for a typical
+      airport with IATA code, filtering out airports with NULL country_id or whose country_id does
+      not exist in gold.country (required by gold schema foreign key). Tests the merge strategy's
+      non-incremental path (is_incremental() = false) and coordinate values within valid ranges.
+    model: gold_airport
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('slvr_l2_airport')
+        rows:
+          - airport_id: 8818
+            airport_name: "Ministro Pistarini International Airport"
+            iata_code: "EZE"
+            longitude: -58.535833
+            latitude: -34.822222
+            country_id: 414
+            data_source: "wikidata"
+          - airport_id: 9999
+            airport_name: "Airport Without Country"
+            iata_code: "XXX"
+            longitude: 0.0
+            latitude: 0.0
+            country_id: null
+            data_source: "wikidata"
+      - input: ref('gold_country')
+        rows:
+          - country_id: 414
+            country_name: "Argentina"
+            iso2: "AR"
+            iso3: "ARG"
+            area_km2: null
+            population: null
+            data_source: "wikidata"
+    expect:
+      rows:
+        - airport_id: 8818
+          airport_name: "Ministro Pistarini International Airport"
+          iata_code: "EZE"
+          longitude: -58.535833
+          latitude: -34.822222
+          country_id: 414
+          data_source: "wikidata"
+
+  - name: test_gold_airport_null_iata_and_boundary_coordinates
+    description: >
+      Verifies gold_airport handles NULL iata_code (optional attribute) and boundary coordinate
+      values (-180/180 longitude, -90/90 latitude). Tests edge cases for geographic constraints.
+    model: gold_airport
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('slvr_l2_airport')
+        rows:
+          - airport_id: 1001
+            airport_name: "Western Edge Airport"
+            iata_code: null
+            longitude: -180.0
+            latitude: 0.0
+            country_id: 100
+            data_source: "wikidata"
+          - airport_id: 1002
+            airport_name: "Eastern Edge Airport"
+            iata_code: null
+            longitude: 180.0
+            latitude: 0.0
+            country_id: 100
+            data_source: "wikidata"
+          - airport_id: 1003
+            airport_name: "South Pole Airport"
+            iata_code: null
+            longitude: 0.0
+            latitude: -90.0
+            country_id: 100
+            data_source: "wikidata"
+          - airport_id: 1004
+            airport_name: "North Pole Airport"
+            iata_code: null
+            longitude: 0.0
+            latitude: 90.0
+            country_id: 100
+            data_source: "wikidata"
+      - input: ref('gold_country')
+        rows:
+          - country_id: 100
+            country_name: "Test Country"
+            iso2: "TC"
+            iso3: "TST"
+            area_km2: null
+            population: null
+            data_source: "wikidata"
+    expect:
+      rows:
+        - airport_id: 1001
+          airport_name: "Western Edge Airport"
+          iata_code: null
+          longitude: -180.0
+          latitude: 0.0
+          country_id: 100
+          data_source: "wikidata"
+        - airport_id: 1002
+          airport_name: "Eastern Edge Airport"
+          iata_code: null
+          longitude: 180.0
+          latitude: 0.0
+          country_id: 100
+          data_source: "wikidata"
+        - airport_id: 1003
+          airport_name: "South Pole Airport"
+          iata_code: null
+          longitude: 0.0
+          latitude: -90.0
+          country_id: 100
+          data_source: "wikidata"
+        - airport_id: 1004
+          airport_name: "North Pole Airport"
+          iata_code: null
+          longitude: 0.0
+          latitude: 90.0
+          country_id: 100
           data_source: "wikidata"

@@ -2,10 +2,10 @@
 -- between countries and continents.
 
 CREATE TABLE gold.country_continent (
-    country_id TEXT NOT NULL,
-    continent_id TEXT NOT NULL,
+    country_id BIGINT NOT NULL,
+    continent_id BIGINT NOT NULL,
     data_source TEXT NOT NULL,
-    inserted_at TIMESTAMPTZ NOT NULL,
+    inserted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (country_id, continent_id),
     CONSTRAINT fk_country_continent_country
         FOREIGN KEY (country_id)

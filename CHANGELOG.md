@@ -9,9 +9,11 @@ This project adheres to [semantic versioning](https://semver.org/).
 
 - Add view naming and alias convention to `flyway/AGENTS.md`.
 - Add an `developer` Kiro agent designed for development.
-- Add `gold.continent` dimension table & dbt model.
-- Add `gold.country` dimension table & dbt model.
-- Add `gold.country_continent` bridge table and dbt model.
+- Add the following gold database tables & dbt models:
+  - `gold.continent`
+  - `gold.country`
+  - `gold.country_continent`
+  - `gold.airport`
 
 ## 0.5.0
 
