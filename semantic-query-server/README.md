@@ -7,11 +7,14 @@
 ![](semantic-query-server/docs/img/ty.svg)
 ![](semantic-query-server/docs/img/release.svg)
 
-
 ### 1. Description
-FastMCP-based Model Context Protocol server that accepts natural language questions about the gold-layer dimensional model and returns query results. The server uses LLM providers (Claude, GPT-4, or Ollama) to translate natural language into SQL, validates the generated queries for safety, and executes them against the gold schema.
+
+FastMCP-based Model Context Protocol server that accepts natural language questions about the gold-layer dimensional
+model and returns query results. The server uses LLM providers (Claude, GPT-4, or Ollama) to translate natural language
+into SQL, validates the generated queries for safety, and executes them against the gold schema.
 
 ### 2. Installation
+
 ```shell
 # Install dependencies using uv
 uv sync --all-extras
@@ -25,33 +28,34 @@ uv run task --list
 
 ### 3. Configuration
 
-The MCP server is configured entirely through environment variables. Configuration is split into three logical groups: database connection, LLM provider, and semantic layer definition.
+The MCP server is configured entirely through environment variables. Configuration is split into three logical groups:
+database connection, LLM provider, and semantic layer definition.
 
 #### Database Configuration
 
-| Variable | Default | Description |
-|---|---|---|
-| `DB_HOST` | `localhost` | Postgres host |
-| `DB_PORT` | `5432` | Postgres port |
-| `DB_USER` | `mcp_user` | Postgres user (read-only access to gold schema) |
-| `DB_PASSWORD` | `postgres` | Postgres password |
-| `DB_DATABASE` | `postgres` | Postgres database name |
+| Variable      | Default     | Description                                     |
+|---------------|-------------|-------------------------------------------------|
+| `DB_HOST`     | `localhost` | Postgres host                                   |
+| `DB_PORT`     | `5432`      | Postgres port                                   |
+| `DB_USER`     | `mcp_user`  | Postgres user (read-only access to gold schema) |
+| `DB_PASSWORD` | `postgres`  | Postgres password                               |
+| `DB_DATABASE` | `postgres`  | Postgres database name                          |
 
 #### LLM Provider Configuration
 
-| Variable | Default | Description |
-|---|---|---|
-| `LLM_PROVIDER` | _required_ | LLM provider: `anthropic`, `openai`, or `ollama` |
-| `LLM_API_KEY` | _required_ | API key for Anthropic or OpenAI (not used for Ollama) |
-| `LLM_MODEL` | _required_ | Model identifier (e.g., `claude-3-5-sonnet-20241022`, `gpt-4o`, `llama3.2:latest`) |
-| `LLM_BASE_URL` | _(provider default)_ | Custom base URL (required for Ollama, e.g., `http://localhost:11434`) |
-| `LLM_TIMEOUT_SECONDS` | `30` | Per-request HTTP timeout |
-| `LLM_MAX_RETRIES` | `3` | Max retry attempts for transient failures, with exponential backoff |
+| Variable              | Default              | Description                                                                        |
+|-----------------------|----------------------|------------------------------------------------------------------------------------|
+| `LLM_PROVIDER`        | _required_           | LLM provider: `anthropic`, `openai`, or `ollama`                                   |
+| `LLM_API_KEY`         | _required_           | API key for Anthropic or OpenAI (not used for Ollama)                              |
+| `LLM_MODEL`           | _required_           | Model identifier (e.g., `claude-3-5-sonnet-20241022`, `gpt-4o`, `llama3.2:latest`) |
+| `LLM_BASE_URL`        | _(provider default)_ | Custom base URL (required for Ollama, e.g., `http://localhost:11434`)              |
+| `LLM_TIMEOUT_SECONDS` | `30`                 | Per-request HTTP timeout                                                           |
+| `LLM_MAX_RETRIES`     | `3`                  | Max retry attempts for transient failures, with exponential backoff                |
 
 #### Semantic Layer Configuration
 
-| Variable | Default | Description |
-|---|---|---|
+| Variable              | Default               | Description                            |
+|-----------------------|-----------------------|----------------------------------------|
 | `SEMANTIC_LAYER_PATH` | `semantic_layer.yaml` | Path to semantic layer YAML definition |
 
 ### 4. Usage
@@ -92,7 +96,9 @@ uv run python -m semantic_query.server
 
 #### Docker Compose
 
-When run via `docker compose up --build semantic-query-server` at the repository root, the semantic query server service starts after the Flyway migrations complete. You must provide LLM configuration via environment variables or a `.env` file at the repository root:
+When run via `docker compose up --build semantic-query-server` at the repository root, the semantic query server service
+starts after the Flyway migrations complete. You must provide LLM configuration via environment variables or a `.env`
+file at the repository root:
 
 ```shell
 # .env file at repository root
@@ -112,18 +118,27 @@ The server exposes two MCP tools:
 Accepts a natural language question and returns query results.
 
 **Input:**
+
 - `question` (string): Natural language question about the gold schema (e.g., "How many airports are in Europe?")
 
 **Output (success):**
+
 ```json
 {
-  "results": [ { "column": "value", ... }, ... ],
+  "results": [
+    {
+      "column": "value",
+      ...
+    },
+    ...
+  ],
   "sql": "SELECT ...",
   "row_count": 42
 }
 ```
 
 **Output (error):**
+
 ```json
 {
   "error": "Descriptive error message",
@@ -136,11 +151,18 @@ Accepts a natural language question and returns query results.
 Returns the semantic layer schema definition as JSON.
 
 **Output:**
+
 ```json
 {
-  "entities": [ ... ],
-  "relationships": [ ... ],
-  "measures": [ ... ]
+  "entities": [
+    ...
+  ],
+  "relationships": [
+    ...
+  ],
+  "measures": [
+    ...
+  ]
 }
 ```
 
@@ -158,15 +180,18 @@ The MCP server can answer questions about continents, countries, and airports in
 ### 7. Semantic Layer
 
 The semantic layer is defined in `semantic_layer.yaml` and describes:
+
 - **Entities**: Tables in the gold schema with columns and descriptions
 - **Relationships**: Foreign key relationships between entities (many-to-one, many-to-many)
 - **Measures**: Pre-defined aggregate formulas (counts, sums, averages)
 
-The semantic layer is loaded at startup and provided to the LLM as context when generating SQL queries. It can be updated without code changes to add new entities, relationships, or measures.
+The semantic layer is loaded at startup and provided to the LLM as context when generating SQL queries. It can be
+updated without code changes to add new entities, relationships, or measures.
 
 ### 8. SQL Validation
 
 All LLM-generated SQL is validated before execution to ensure safety:
+
 - **Statement counting**: Only single SELECT statements are allowed (no semicolon-separated batches)
 - **DDL blocking**: CREATE, ALTER, DROP, TRUNCATE are forbidden
 - **Forbidden DML blocking**: INSERT, UPDATE, DELETE, MERGE are forbidden (only SELECT allowed)
@@ -209,4 +234,5 @@ The package follows a modular, testable design:
 - `prompts.py` — Text-to-SQL prompt templates with structured output format
 - `server.py` — FastMCP application with `query_database` and `get_schema` tools
 
-All modules use keyword arguments for function calls, complete type annotations, Google-style docstrings, and comprehensive unit/integration tests with 80% coverage threshold.
+All modules use keyword arguments for function calls, complete type annotations, Google-style docstrings, and
+comprehensive unit/integration tests with 80% coverage threshold.

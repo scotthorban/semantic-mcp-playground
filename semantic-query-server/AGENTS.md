@@ -23,17 +23,17 @@ dependency order:
 
 - `src/semantic_query/config.py` — `DbSettings` (`DB_*` env vars), `LlmSettings` (`LLM_*` env vars), and
   `SemanticLayerSettings` (`SEMANTIC_LAYER_PATH` env var), all `pydantic-settings`. Kept as three
-  independent classes on purpose: *where data is read from*, *how questions are translated*, and
-  *what schema context is provided* are orthogonal concerns. Don't merge them.
-- `src/semantic_query/semantic_layer.py` — Pydantic models for the semantic layer YAML file format
-  (`ColumnDef`, `RelationshipDef`, `MeasureDef`, `EntityDef`, `SemanticLayer`). Includes parsing
-  (`load_semantic_layer`), validation (`validate_relationships`), formatting
-  (`format_semantic_layer`), and serialization (`serialize_semantic_layer`). The semantic layer
+  independent classes on purpose: *where data is read from*, *how questions are translated*, and *what schema context is
+  provided* are orthogonal concerns. Don't merge them.
+- `src/semantic_query/semantic_layer.py` — Pydantic models for the semantic layer YAML file format (`ColumnDef`,
+  `RelationshipDef`, `MeasureDef`, `EntityDef`, `SemanticLayer`). Includes parsing (`load_semantic_layer`), validation
+  (`validate_relationships`), formatting (`format_semantic_layer`), and serialization (`serialize_semantic_layer`). The
+  semantic layer
   is the single source of truth for entity/column/relationship descriptions provided to the LLM.
 - `src/semantic_query/sql_validator.py` — Multi-layered SQL validation. `validate_sql()` returns a
   `ValidationResult` with `valid`, `error_message`, and `forbidden_keywords` fields. Validation
-  layers run in sequence: keyword blocking (DDL, forbidden DML, procedural), statement counting
-  (single SELECT only), and syntactic validation (via `sqlparse`). Rejects before execution.
+  layers run in sequence: keyword blocking (DDL, forbidden DML, procedural), statement counting (single SELECT only),
+  and syntactic validation (via `sqlparse`). Rejects before execution.
 - `src/semantic_query/db.py` — SQLAlchemy Core only, no ORM. `create_query_engine()` builds an `Engine` with
   connection pooling (`pool_size=5`, `max_overflow=10`, `pool_pre_ping=True`, `pool_recycle=3600`)
   and retry logic (via `tenacity`, matching `data_ingestion/sparql_client.py` pattern).
@@ -75,8 +75,8 @@ context.
 ### Logging
 
 Use Python's standard `logging` module with `logging.getLogger(__name__)` in each module. Log at
-INFO level for successful operations (startup, queries, results), ERROR level for failures
-(validation errors, database errors, LLM errors). The MCP server logs natural language questions,
+INFO level for successful operations (startup, queries, results), ERROR level for failures (validation errors, database
+errors, LLM errors). The MCP server logs natural language questions,
 generated SQL, and execution time at INFO level for observability.
 
 Note: The `common-py` package is included as a dependency (for badge generation via
@@ -96,12 +96,11 @@ is available, matching the pattern used in `data_ingestion`.
   paths in code; add new settings as fields on `DbSettings`/`LlmSettings`/`SemanticLayerSettings`
   instead.
 - **Docstrings**: Google-style, required on public modules/functions/classes (ruff's `D` rules are
-  enabled except `D100`/`D104`). Match the style already used throughout
-  (`Parameters:`/`Returns:`/`Raises:`).
+  enabled except `D100`/`D104`). Match the style already used throughout (`Parameters:`/`Returns:`/`Raises:`).
 - **Keyword arguments**: prefer calling functions with keyword arguments (`foo(a=b)`) over
   positional arguments (`foo(b)`) wherever possible, including for a function's first/only
-  argument. Only use a positional argument where the function genuinely won't work otherwise
-  (e.g. `*args`-style signatures, or third-party APIs that are positional-only). This applies to
+  argument. Only use a positional argument where the function genuinely won't work otherwise (e.g. `*args`-style
+  signatures, or third-party APIs that are positional-only). This applies to
   calls into this package's own code and to calls into third-party/stdlib APIs that accept
   keywords.
 - **Linting/formatting**: `ruff` with `select = ["ALL"]` minus the ignores listed in
@@ -118,8 +117,8 @@ is available, matching the pattern used in `data_ingestion`.
 - **Test-file lint exceptions**: `tests/**` has relaxed ruff rules (`D`, magic values, asserts,
   private-member access all allowed) — keep new tests consistent with that, don't add docstrings
   to test functions purely to satisfy a lint rule disabled for tests.
-- **Commits**: conventional-commit messages are enforced by a pre-commit hook
-  (`conventional-pre-commit`). Use `type(scope): subject` form (`feat:`, `fix:`, `chore:`, etc.).
+- **Commits**: conventional-commit messages are enforced by a pre-commit hook (`conventional-pre-commit`). Use
+  `type(scope): subject` form (`feat:`, `fix:`, `chore:`, etc.).
 - **Secrets**: `detect-secrets` runs in pre-commit against `.secrets.baseline.json` (tests
   excluded). If a scan flags a new true secret, do not commit it; if it's a false positive, update
   the baseline via `uv run task audit-secrets`, don't hand-edit the baseline JSON. Never commit
@@ -142,8 +141,8 @@ is available, matching the pattern used in `data_ingestion`.
 - **LLM client abstraction**: the `LlmClient` Protocol defines a single `generate_sql()` method.
   All provider-specific implementations (`AnthropicClient`, `OpenAiClient`, `OllamaClient`) follow
   this interface. Adding a new LLM provider means implementing the Protocol and updating the
-  factory function's provider enum, not changing call sites. Use the factory function
-  (`create_llm_client()`) to instantiate clients, not direct constructor calls.
+  factory function's provider enum, not changing call sites. Use the factory function (`create_llm_client()`) to
+  instantiate clients, not direct constructor calls.
 - **Validation before execution**: the `query_database` tool always calls `validate_sql()` before
   `execute_readonly_query()`. Never bypass validation — it's the security boundary between
   LLM-generated SQL and the database.
