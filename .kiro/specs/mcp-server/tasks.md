@@ -42,8 +42,8 @@ The implementation progresses from foundational infrastructure (project structur
     - Test `.env` file loading
     - _Requirements: 3.1, 6.1_
 
-- [ ] 3. Implement semantic layer parsing and validation
-  - [ ] 3.1 Create `src/semantic_query/semantic_layer.py` with Pydantic models
+- [x] 3. Implement semantic layer parsing and validation
+  - [x] 3.1 Create `src/semantic_query/semantic_layer.py` with Pydantic models
     - Implement `ColumnDef` model with `name`, `type`, `description`, `nullable` fields
     - Implement `RelationshipDef` model with `target_entity`, `cardinality`, `join_columns`, `description` fields
     - Implement `MeasureDef` model with `name`, `formula`, `aggregation`, `description` fields
@@ -52,7 +52,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Add complete type annotations and validation rules
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.4_
   
-  - [ ] 3.2 Implement YAML parser and validator functions
+  - [x] 3.2 Implement YAML parser and validator functions
     - Implement `load_semantic_layer(path: Path) -> SemanticLayer` that loads and parses YAML file
     - Implement `validate_relationships(semantic_layer: SemanticLayer) -> None` that verifies foreign key columns exist
     - Implement `format_semantic_layer(semantic_layer: SemanticLayer) -> str` for pretty-printing
@@ -61,7 +61,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Use keyword arguments for all function calls
     - _Requirements: 2.1, 2.2, 2.3, 2.5, 2.6, 2.7, 2.8_
   
-  - [ ]* 3.3 Write unit tests for semantic layer parsing
+  - [x]* 3.3 Write unit tests for semantic layer parsing
     - Test valid YAML parsing with all entity types
     - Test missing file raises descriptive error
     - Test malformed YAML raises descriptive error with parse location
@@ -70,7 +70,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Test edge cases: empty entities list, entities with no relationships, entities with no measures
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 12.1_
   
-  - [ ]* 3.4 Write property test for YAML round-trip preservation
+  - [x]* 3.4 Write property test for YAML round-trip preservation
     - **Property 1: Semantic Layer YAML Round-Trip Preservation**
     - **Validates: Requirements 2.8**
     - Use hypothesis to generate random `SemanticLayer` models with varying entity/column/relationship counts
