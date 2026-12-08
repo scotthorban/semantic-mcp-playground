@@ -9,6 +9,7 @@
     "file://data_ingestion/AGENTS.md",
     "file://dbt/AGENTS.md",
     "file://flyway/AGENTS.md",
+    "file://mcp/AGENTS.md",
     "skill://.kiro/skills/**/SKILL.md"
   ],
   "tools": [
@@ -57,13 +58,17 @@
           "data_ingestion/src/**/*.py",
           "data_ingestion/tests/**/*.py",
           "data_ingestion/src/**/*.rq",
+          "mcp/src/**/*.py",
+          "mcp/tests/**/*.py",
+          "mcp/*.yaml",
+          "mcp/*.yml",
           "dbt/models/**/*.sql",
           "dbt/models/**/*.yml",
           "dbt/tests/**/*.sql",
           "flyway/init/*.sql"
         ],
         "effect": "allow",
-        "comment": "Allow writing source code, tests, and SQL files"
+        "comment": "Allow writing source code, tests, and SQL files and semantic layer YAML"
       },
       {
         "capability": "fs_write",
@@ -216,7 +221,9 @@
           "uv run pytest*",
           "uv run ruff check*",
           "uv run ruff format*",
+          "uv run ty*",
           "uv run task*",
+          "uv sync*",
           "uv run dbt compile*",
           "uv run dbt run*",
           "!*uv run dbt run*--target prod*",
@@ -229,7 +236,8 @@
           "uv run dbt list*",
           "uv run dbt docs*",
           "python -m pytest*",
-          "pytest*"
+          "pytest*",
+          "uv run python -m mcp*"
         ],
         "effect": "allow",
         "comment": "Testing and linting commands, excluding production targets"
