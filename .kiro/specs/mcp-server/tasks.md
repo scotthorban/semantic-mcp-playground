@@ -61,7 +61,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Use keyword arguments for all function calls
     - _Requirements: 2.1, 2.2, 2.3, 2.5, 2.6, 2.7, 2.8_
   
-  - [x]* 3.3 Write unit tests for semantic layer parsing
+  - [x] `*` 3.3 Write unit tests for semantic layer parsing
     - Test valid YAML parsing with all entity types
     - Test missing file raises descriptive error
     - Test malformed YAML raises descriptive error with parse location
@@ -70,7 +70,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Test edge cases: empty entities list, entities with no relationships, entities with no measures
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 12.1_
   
-  - [x]* 3.4 Write property test for YAML round-trip preservation
+  - [x] `*` 3.4 Write property test for YAML round-trip preservation
     - **Property 1: Semantic Layer YAML Round-Trip Preservation**
     - **Validates: Requirements 2.8**
     - Use hypothesis to generate random `SemanticLayer` models with varying entity/column/relationship counts
@@ -78,8 +78,8 @@ The implementation progresses from foundational infrastructure (project structur
     - Configure hypothesis for 100 iterations
     - _Requirements: 2.7, 2.8, 12.5_
 
-- [ ] 4. Implement SQL validation
-  - [ ] 4.1 Create `src/semantic_query/sql_validator.py` with validation logic
+- [x] 4. Implement SQL validation
+  - [x] 4.1 Create `src/semantic_query/sql_validator.py` with validation logic
     - Implement `ValidationResult` dataclass with `valid`, `error_message`, `forbidden_keywords` fields
     - Implement `validate_sql(sql: str) -> ValidationResult` function
     - Add keyword blocking layer: regex detection for DDL (CREATE, ALTER, DROP, TRUNCATE), forbidden DML (INSERT, UPDATE, DELETE, MERGE), procedural (DO, CALL, EXECUTE)
@@ -89,14 +89,14 @@ The implementation progresses from foundational infrastructure (project structur
     - Use keyword arguments
     - _Requirements: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
   
-  - [ ]* 4.2 Write unit tests for SQL validator with examples
+  - [x] `*` 4.2 Write unit tests for SQL validator with examples
     - Test valid SELECT statements pass validation
     - Test SQL with comments passes validation
     - Test SQL with string literals containing keywords passes validation
     - Test rejection returns correct error message and forbidden keywords list
     - _Requirements: 8.1, 8.7, 12.2_
   
-  - [ ]* 4.3 Write property test for multiple statement rejection
+  - [x] `*` 4.3 Write property test for multiple statement rejection
     - **Property 2: SQL Validator Rejects Multiple Statements**
     - **Validates: Requirements 8.2**
     - Use hypothesis to generate SQL strings with 2-10 SELECT statements separated by semicolons
@@ -104,28 +104,28 @@ The implementation progresses from foundational infrastructure (project structur
     - Also test single statements without semicolons pass validation
     - _Requirements: 8.2, 12.2_
   
-  - [ ]* 4.4 Write property test for DDL keyword rejection
+  - [x] `*` 4.4 Write property test for DDL keyword rejection
     - **Property 3: SQL Validator Rejects DDL Keywords**
     - **Validates: Requirements 8.3**
     - Use hypothesis to generate SQL strings with DDL keywords in various positions and case variations
     - Verify all variations are rejected
     - _Requirements: 8.3, 12.2_
   
-  - [ ]* 4.5 Write property test for forbidden DML keyword rejection
+  - [x] `*` 4.5 Write property test for forbidden DML keyword rejection
     - **Property 4: SQL Validator Rejects Forbidden DML Keywords**
     - **Validates: Requirements 8.4**
     - Use hypothesis to generate SQL strings with INSERT/UPDATE/DELETE/MERGE keywords
     - Verify rejection while confirming valid SELECT statements pass
     - _Requirements: 8.4, 12.2_
   
-  - [ ]* 4.6 Write property test for procedural keyword rejection
+  - [x] `*` 4.6 Write property test for procedural keyword rejection
     - **Property 5: SQL Validator Rejects Procedural Keywords**
     - **Validates: Requirements 8.5**
     - Use hypothesis to generate SQL strings with DO/CALL/EXECUTE keywords
     - Verify rejection regardless of statement context
     - _Requirements: 8.5, 12.2_
   
-  - [ ]* 4.7 Write property test for syntax error detection
+  - [x] `*` 4.7 Write property test for syntax error detection
     - **Property 6: SQL Validator Detects Syntactic Invalidity**
     - **Validates: Requirements 8.6**
     - Use hypothesis to generate SQL strings with common syntax errors (mismatched parentheses, invalid operators, truncated statements)
@@ -156,7 +156,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Use tenacity patterns from `data_ingestion/sparql_client.py`
     - _Requirements: 3.4, 3.5_
   
-  - [ ]* 6.3 Write unit tests for database connection
+  - [ ] `*` 6.3 Write unit tests for database connection
     - Test engine creation with custom settings
     - Test engine creation with default settings from environment
     - Test connection pool configuration values
@@ -191,7 +191,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Validate `LLM_PROVIDER` enum value and raise descriptive error for invalid values
     - _Requirements: 6.1, 6.5_
   
-  - [ ]* 7.4 Write unit tests for LLM client with mocked APIs
+  - [ ] `*` 7.4 Write unit tests for LLM client with mocked APIs
     - Test `AnthropicClient` with mocked `anthropic` SDK responses
     - Test `OpenAiClient` with mocked `openai` SDK responses
     - Test `OllamaClient` with mocked `requests` responses using `requests-mock`
@@ -214,7 +214,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Follow YAML schema format from design document
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7_
   
-  - [ ]* 8.2 Write integration test to validate semantic_layer.yaml
+  - [ ] `*` 8.2 Write integration test to validate semantic_layer.yaml
     - Test loading semantic_layer.yaml succeeds
     - Test all entities parse correctly
     - Test all relationships validate (foreign key columns exist)
@@ -254,7 +254,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Add complete type annotations and Google-style docstrings
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
   
-  - [ ]* 9.4 Write integration tests for MCP server
+  - [ ] `*` 9.4 Write integration tests for MCP server
     - Create test database with sample gold schema data (2-3 continents, 5-10 countries, 10-20 airports)
     - Test `query_database` tool with mocked LLM responses (valid SELECT, forbidden keywords, syntax errors)
     - Test `query_database` tool executes real queries against test database
@@ -296,7 +296,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Add to `semantic-mcp-network` network
     - _Requirements: 9.3, 9.4, 9.5, 9.6_
   
-  - [ ]* 11.3 Write integration test for Docker Compose stack
+  - [ ] `*` 11.3 Write integration test for Docker Compose stack
     - Test `docker compose up --build mcp` succeeds
     - Test MCP service starts after `flyway-init` completes
     - Test MCP service logs indicate successful startup validation
