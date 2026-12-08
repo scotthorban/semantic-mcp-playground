@@ -166,14 +166,14 @@ The implementation progresses from foundational infrastructure (project structur
     - Test retry logic with mocked connection failures
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
 
-- [ ] 7. Implement LLM API client
-  - [ ] 7.1 Create `src/mcp/prompts.py` with text-to-SQL prompt templates
+- [x] 7. Implement LLM API client
+  - [x] 7.1 Create `src/mcp/prompts.py` with text-to-SQL prompt templates
     - Implement prompt template string with placeholders for `{semantic_layer_context}` and `{question}`
     - Follow prompt engineering principles: schema context first, explicit SELECT-only constraint, structured output format
     - Add docstring explaining prompt template structure
     - _Requirements: 4.2, 4.3_
   
-  - [ ] 7.2 Create `src/mcp/llm_client.py` with unified LLM interface
+  - [x] 7.2 Create `src/mcp/llm_client.py` with unified LLM interface
     - Implement `LlmClient` Protocol with `generate_sql(question: str, semantic_layer_context: str, prompt_template: str) -> str` method
     - Define custom exceptions: `LlmApiError`, `LlmTimeoutError`, `LlmRateLimitError`, `LlmAuthError`, `LlmResponseError`
     - Implement `AnthropicClient` using `anthropic` SDK
@@ -186,12 +186,12 @@ The implementation progresses from foundational infrastructure (project structur
     - Add complete type annotations and Google-style docstrings
     - _Requirements: 4.3, 4.4, 6.1, 6.2, 6.3, 6.4, 6.6, 6.7, 6.8, 11.3, 11.4_
   
-  - [ ] 7.3 Implement LLM client factory function
+  - [x] 7.3 Implement LLM client factory function
     - Implement `create_llm_client(settings: LlmSettings) -> LlmClient` that returns appropriate client based on `LLM_PROVIDER`
     - Validate `LLM_PROVIDER` enum value and raise descriptive error for invalid values
     - _Requirements: 6.1, 6.5_
   
-  - [ ] `*` 7.4 Write unit tests for LLM client with mocked APIs
+  - [x] `*` 7.4 Write unit tests for LLM client with mocked APIs
     - Test `AnthropicClient` with mocked `anthropic` SDK responses
     - Test `OpenAiClient` with mocked `openai` SDK responses
     - Test `OllamaClient` with mocked `requests` responses using `requests-mock`

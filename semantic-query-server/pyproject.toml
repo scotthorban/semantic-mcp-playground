@@ -62,7 +62,8 @@ ignore = [
 ]
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = [
-    "ANN201", # flake8-annotations: Missing return type annotation for public function (tests don't need it)
+    "ANN", # flake8-annotations: All annotation checks disabled for tests
+    "ARG", # flake8-unused-arguments: Unused arguments are acceptable in test mocks
     "D", # pydocstyle
     "PLR2004", # pylint refactor: Magic value used in comparison
     "PT019", # flake8 pytest: Fixture without value injected as parameter
