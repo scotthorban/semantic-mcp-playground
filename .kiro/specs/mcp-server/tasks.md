@@ -8,7 +8,7 @@ The implementation progresses from foundational infrastructure (project structur
 
 ## Tasks
 
-- [ ] 1. Set up project structure and development tooling
+- [x] 1. Set up project structure and development tooling
   - Create `mcp/` directory with Python package structure following `data_ingestion` conventions
   - Initialize `pyproject.toml` with uv, dependencies (fastmcp, pydantic, pydantic-settings, sqlalchemy, psycopg[binary], sqlparse, pyyaml, tenacity, anthropic, openai, requests), dev dependencies (taskipy, pytest, pytest-cov, hypothesis, requests-mock, ruff, ty, pre-commit, detect-secrets, anybadge)
   - Set Python version to >=3.14.6 in `.python-version` and `pyproject.toml`
