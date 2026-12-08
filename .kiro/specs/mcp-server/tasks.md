@@ -8,7 +8,7 @@ The implementation progresses from foundational infrastructure (project structur
 
 ## Tasks
 
-- [ ] 1. Set up project structure and development tooling
+- [x] 1. Set up project structure and development tooling
   - Create `mcp/` directory with Python package structure following `data_ingestion` conventions
   - Initialize `pyproject.toml` with uv, dependencies (fastmcp, pydantic, pydantic-settings, sqlalchemy, psycopg[binary], sqlparse, pyyaml, tenacity, anthropic, openai, requests), dev dependencies (taskipy, pytest, pytest-cov, hypothesis, requests-mock, ruff, ty, pre-commit, detect-secrets, anybadge)
   - Set Python version to >=3.14.6 in `.python-version` and `pyproject.toml`
@@ -16,15 +16,15 @@ The implementation progresses from foundational infrastructure (project structur
   - Set up ruff with `select = ["ALL"]` and ignore patterns matching `data_ingestion`
   - Set up ty for strict type checking
   - Configure pytest with coverage threshold 80%
-  - Create `src/mcp/__init__.py`, `src/mcp/py.typed`
+  - Create `src/semantic_query/__init__.py`, `src/semantic_query/py.typed`
   - Create `tests/unit/__init__.py` directory structure
   - Create `.dockerignore`, `.pre-commit-config.yaml`, `.secrets.baseline.json`
   - Create `mcp/AGENTS.md` with AI assistant instructions
   - Create `mcp/README.md` with human-oriented documentation
   - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.9, 10.10, 10.11_
 
-- [ ] 2. Implement configuration management
-  - [ ] 2.1 Create `src/mcp/config.py` with Pydantic settings models
+- [x] 2. Implement configuration management
+  - [x] 2.1 Create `src/semantic_query/config.py` with Pydantic settings models
     - Implement `DbSettings` with `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` fields (match `data_ingestion/config.py` pattern exactly)
     - Implement `LlmSettings` with `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `LLM_TIMEOUT_SECONDS` (default 30), `LLM_MAX_RETRIES` (default 3) fields
     - Implement `SemanticLayerSettings` with `SEMANTIC_LAYER_PATH` field (default: `semantic_layer.yaml`)
@@ -33,7 +33,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Add complete type annotations and Google-style docstrings
     - _Requirements: 3.1, 6.1, 9.4, 9.5_
   
-  - [ ]* 2.2 Write unit tests for configuration models
+  - [x] 2.2 Write unit tests for configuration models
     - Test `DbSettings` loads from environment variables
     - Test `DbSettings.sqlalchemy_url` property generates correct connection string
     - Test `LlmSettings` validates `LLM_PROVIDER` enum values
@@ -43,7 +43,7 @@ The implementation progresses from foundational infrastructure (project structur
     - _Requirements: 3.1, 6.1_
 
 - [ ] 3. Implement semantic layer parsing and validation
-  - [ ] 3.1 Create `src/mcp/semantic_layer.py` with Pydantic models
+  - [ ] 3.1 Create `src/semantic_query/semantic_layer.py` with Pydantic models
     - Implement `ColumnDef` model with `name`, `type`, `description`, `nullable` fields
     - Implement `RelationshipDef` model with `target_entity`, `cardinality`, `join_columns`, `description` fields
     - Implement `MeasureDef` model with `name`, `formula`, `aggregation`, `description` fields
@@ -79,7 +79,7 @@ The implementation progresses from foundational infrastructure (project structur
     - _Requirements: 2.7, 2.8, 12.5_
 
 - [ ] 4. Implement SQL validation
-  - [ ] 4.1 Create `src/mcp/sql_validator.py` with validation logic
+  - [ ] 4.1 Create `src/semantic_query/sql_validator.py` with validation logic
     - Implement `ValidationResult` dataclass with `valid`, `error_message`, `forbidden_keywords` fields
     - Implement `validate_sql(sql: str) -> ValidationResult` function
     - Add keyword blocking layer: regex detection for DDL (CREATE, ALTER, DROP, TRUNCATE), forbidden DML (INSERT, UPDATE, DELETE, MERGE), procedural (DO, CALL, EXECUTE)
@@ -140,7 +140,7 @@ The implementation progresses from foundational infrastructure (project structur
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 6. Implement database connection management
-  - [ ] 6.1 Create `src/mcp/db.py` with SQLAlchemy connection pooling
+  - [ ] 6.1 Create `src/semantic_query/db.py` with SQLAlchemy connection pooling
     - Implement `create_query_engine(settings: DbSettings | None = None) -> Engine` function
     - Configure connection pool: `pool_size=5`, `max_overflow=10`, `pool_pre_ping=True`, `pool_recycle=3600`
     - Implement `execute_readonly_query(engine: Engine, sql: str) -> list[dict[str, Any]]` function
