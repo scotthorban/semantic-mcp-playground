@@ -139,8 +139,8 @@ The implementation progresses from foundational infrastructure (project structur
   - Fix any issues before proceeding
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Implement database connection management
-  - [ ] 6.1 Create `src/semantic_query/db.py` with SQLAlchemy connection pooling
+- [x] 6. Implement database connection management
+  - [x] 6.1 Create `src/semantic_query/db.py` with SQLAlchemy connection pooling
     - Implement `create_query_engine(settings: DbSettings | None = None) -> Engine` function
     - Configure connection pool: `pool_size=5`, `max_overflow=10`, `pool_pre_ping=True`, `pool_recycle=3600`
     - Implement `execute_readonly_query(engine: Engine, sql: str) -> list[dict[str, Any]]` function
@@ -150,13 +150,13 @@ The implementation progresses from foundational infrastructure (project structur
     - Add complete type annotations and Google-style docstrings
     - _Requirements: 3.1, 3.2, 3.3, 3.6_
   
-  - [ ] 6.2 Add connection retry logic with tenacity
+  - [x] 6.2 Add connection retry logic with tenacity
     - Implement retry decorator for `create_query_engine` with exponential backoff
     - Retry on connection errors up to 3 times
     - Use tenacity patterns from `data_ingestion/sparql_client.py`
     - _Requirements: 3.4, 3.5_
   
-  - [ ] `*` 6.3 Write unit tests for database connection
+  - [x] `*` 6.3 Write unit tests for database connection
     - Test engine creation with custom settings
     - Test engine creation with default settings from environment
     - Test connection pool configuration values
