@@ -59,12 +59,15 @@ ignore = [
     "CPY", # Copyright notices
     "D100", # pydocstyle: Missing docstring in public module
     "D104", # pydocstyle: Missing docstring in public package
+    "TRY300", # tryceratops: Consider moving statement to else block
+    "TRY301", # tryceratops: Abstract raise to an inner function
 ]
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = [
     "ANN", # flake8-annotations: All annotation checks disabled for tests
     "ARG", # flake8-unused-arguments: Unused arguments are acceptable in test mocks
     "D", # pydocstyle
+    "PLC0415", # pylint convention: Import outside top-level (necessary for manipulating global state in tests)
     "PLR2004", # pylint refactor: Magic value used in comparison
     "PT019", # flake8 pytest: Fixture without value injected as parameter
     "S101", # flake8 bandit: Use of assert detected (disabling allows asserts in tests)

@@ -221,8 +221,8 @@ The implementation progresses from foundational infrastructure (project structur
     - Test round-trip serialization produces valid YAML
     - _Requirements: 2.1, 2.5, 2.6, 2.7, 2.8_
 
-- [ ] 9. Implement FastMCP server with tools
-  - [ ] 9.1 Create `src/mcp/server.py` with FastMCP application
+- [x] 9. Implement FastMCP server with tools
+  - [x] 9.1 Create `src/mcp/server.py` with FastMCP application
     - Create FastMCP app with name "semantic-query-server"
     - Implement startup validation: load semantic layer, validate LLM config, test database connection with `SELECT 1`
     - Implement shutdown handler: close database connection pool gracefully
@@ -231,7 +231,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Use keyword arguments for all function calls
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7_
   
-  - [ ] 9.2 Implement `query_database` MCP tool
+  - [x] 9.2 Implement `query_database` MCP tool
     - Decorate function with `@mcp.tool()`
     - Accept `question: str` parameter
     - Load semantic layer and format for LLM context using `format_semantic_layer`
@@ -246,7 +246,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Add complete type annotations and Google-style docstrings
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 8.1, 11.1, 11.2, 11.6_
   
-  - [ ] 9.3 Implement `get_schema` MCP tool
+  - [x] 9.3 Implement `get_schema` MCP tool
     - Decorate function with `@mcp.tool()`
     - Load semantic layer
     - Format as dictionary with `entities`, `relationships`, `measures` lists
@@ -254,7 +254,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Add complete type annotations and Google-style docstrings
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
   
-  - [ ] `*` 9.4 Write integration tests for MCP server
+  - [x] `*` 9.4 Write integration tests for MCP server
     - Create test database with sample gold schema data (2-3 continents, 5-10 countries, 10-20 airports)
     - Test `query_database` tool with mocked LLM responses (valid SELECT, forbidden keywords, syntax errors)
     - Test `query_database` tool executes real queries against test database
@@ -268,7 +268,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Test startup validation with database connection failure
     - _Requirements: 4.1, 4.6, 4.7, 4.8, 4.9, 4.10, 5.1, 5.5, 7.1, 7.2, 7.3, 11.1, 11.2, 11.5, 12.4_
 
-- [ ] 10. Checkpoint - Verify MCP server integration
+- [x] 10. Checkpoint - Verify MCP server integration
   - Run `uv run task tests` to verify all components integrate correctly
   - Manually test MCP server startup with valid configuration
   - Manually test `query_database` tool with sample questions
