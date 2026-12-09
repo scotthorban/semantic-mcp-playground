@@ -5,6 +5,22 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.8.0
+
+- Add `semantic-query-server` FastMCP-based Model Context Protocol server that accepts natural language questions about
+  the gold-layer dimensional model and returns query results.
+- Implement multi-LLM provider support: Claude (Anthropic), GPT-4 (OpenAI), and local models (Ollama). Provider, model,
+  and API credentials configured via environment variables.
+- Implement semantic layer YAML configuration (`semantic_layer.yaml`) describing gold schema entities, columns,
+  relationships, and measures. The semantic layer is loaded at startup and provided to the LLM as context when
+  generating SQL queries.
+- Implement multi-layered SQL validation for LLM-generated queries: keyword blocking (DDL, forbidden DML, procedural),
+  statement counting (single SELECT only), and syntactic validation. Invalid SQL is rejected before execution.
+- Expose two MCP tools: `query_database` (natural language question → SQL → results) and `get_schema` (returns semantic
+  layer as JSON).
+- Add `semantic-query-server` service to `docker-compose.yaml`, running as `mcp_user` database role with read-only
+  access to gold schema, depending on `flyway-init` completion, exposed on port 8000.
+
 ## 0.7.0
 
 - Add role-based access control with three service-specific database roles (`data_ingestion_user`,

@@ -303,8 +303,8 @@ The implementation progresses from foundational infrastructure (project structur
     - Test MCP service can connect to postgres service
     - _Requirements: 9.1, 9.3, 9.4, 9.5_
 
-- [ ] 12. Add documentation and final polish
-  - [ ] 12.1 Update `mcp/README.md` with usage instructions
+- [x] 12. Add documentation and final polish
+  - [x] 12.1 Update `mcp/README.md` with usage instructions
     - Document environment variables required for LLM configuration
     - Provide examples for Claude (Anthropic), GPT-4 (OpenAI), and local Ollama
     - Document Docker Compose usage
@@ -312,7 +312,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Add example natural language questions
     - _Requirements: 10.11_
   
-  - [ ] 12.2 Update `mcp/AGENTS.md` with AI assistant instructions
+  - [x] 12.2 Update `mcp/AGENTS.md` with AI assistant instructions
     - Document module responsibilities and design patterns
     - Document keyword argument convention
     - Document testing requirements and coverage gates
@@ -320,13 +320,13 @@ The implementation progresses from foundational infrastructure (project structur
     - Reference design document and requirements document
     - _Requirements: 10.10_
   
-  - [ ] 12.3 Update root `AGENTS.md` to reference mcp sub-project
+  - [x] 12.3 Update root `AGENTS.md` to reference mcp sub-project
     - Add `mcp/` directory description to repository layout section
     - Add MCP service to service topology section
     - Document that MCP service depends on `flyway-init`
     - _Requirements: 10.10_
   
-  - [ ] 12.4 Update `CHANGELOG.md` with new feature
+  - [x] 12.4 Update `CHANGELOG.md` with new feature
     - Add entry for MCP server feature under appropriate version
     - Describe natural language query capability
     - Describe semantic layer YAML configuration
@@ -334,7 +334,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Follow Keep a Changelog format
     - _Requirements: 10.11_
   
-  - [ ] 12.5 Increment `VERSION` file
+  - [x] 12.5 Increment `VERSION` file
     - Bump minor version (e.g., 0.2.0 → 0.3.0) for new feature
     - Ensure version matches CHANGELOG.md heading
     - _Requirements: 10.9_
