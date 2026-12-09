@@ -1,0 +1,38 @@
+name: Semantic Query Server Tests
+
+# Runs on pull requests. The release workflow also calls this file on pushes to main, so the
+# tests must pass on main before a release is created.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: uv run task tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: semantic-query-server
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: semantic-query-server/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # reports/ is gitignored, so a fresh checkout does not have it. The tests task writes its
+      # coverage, lint, and type reports there.
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Run tests
+        run: uv run task tests

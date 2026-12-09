@@ -32,16 +32,18 @@ query results.
 - `.github/pull_request_template.md` — PR checklist: tests added, `VERSION` incremented,
   `CHANGELOG.md` updated. Treat these as required steps when opening a PR, not optional boilerplate.
 - `.github/workflows/` — `data-ingestion-tests.yaml` runs `uv run task tests` for `data_ingestion/` on pull
-  requests, and `release.yaml` calls it on pushes to `main`. `version-check.yaml` fails pull
-  requests to `main` that do not increment `VERSION`. `release.yaml` creates the `v<VERSION>` tag
-  and GitHub release after the tests pass, unless that release already exists.
+  requests, and `release.yaml` calls it on pushes to `main`. `semantic-query-server-tests.yaml` runs
+  `uv run task tests` for `semantic-query-server/` on pull requests, and `release.yaml` calls it on pushes to
+  `main`. `version-check.yaml` fails pull requests to `main` that do not increment `VERSION`.
+  `release.yaml` creates the `v<VERSION>` tag and GitHub release after the tests pass, unless that
+  release already exists.
 - `.idea/` — JetBrains IDE project files. Not relevant to behavior; do not edit as part of feature work.
 - There is no top-level `pyproject.toml`; `data_ingestion`, `dbt`, and `semantic-query-server` are
   separate Python sub-projects that each own their packaging/tooling config. Do not add shared
   root-level Python config.
-- CI runs only the `data_ingestion` test task and the version checks. There are no lint, build,
-  or deploy workflows outside that task, and none for `dbt`, so check those locally (see
-  `data_ingestion/AGENTS.md` and `dbt/AGENTS.md`).
+- CI runs the `data_ingestion` and `semantic-query-server` test tasks and the version checks. There are no
+  lint, build, or deploy workflows outside those tasks, and none for `dbt`, so check those locally (see
+  `data_ingestion/AGENTS.md`, `semantic-query-server/AGENTS.md`, and `dbt/AGENTS.md`).
 
 ## Service topology (docker-compose.yaml)
 
