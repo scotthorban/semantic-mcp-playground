@@ -1,4 +1,4 @@
-"""Entry point for running semantic-query-server as a module.
+"""Entry point for running  as a module.
 
 This module allows the server to be started using:
     python -m semantic_query

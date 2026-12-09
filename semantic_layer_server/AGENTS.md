@@ -1,16 +1,16 @@
-# AGENTS.md — semantic-query-server
+# AGENTS.md — 
 
-Instructions for AI assistants working in this sub-project. Scope: `semantic-query-server/` only. For
-human-oriented documentation see `semantic-query-server/README.md`. For how this sub-project fits into the wider
+Instructions for AI assistants working in this sub-project. Scope: `/` only. For
+human-oriented documentation see `/README.md`. For how this sub-project fits into the wider
 repo see `../AGENTS.md`.
 
 ## Purpose
 
-A FastMCP-based Model Context Protocol server that accepts natural language questions about the
-gold-layer dimensional model and returns query results. The server translates natural language to
-SQL using LLM providers (Claude via Anthropic, GPT-4 via OpenAI, or local models via Ollama),
-validates generated SQL for safety (no DDL, no data modification, single SELECT only), and
-executes read-only queries against the Postgres gold schema.
+A FastMCP-based Model Context Protocol server that validates and executes SQL queries against the
+gold-layer dimensional model. The server exposes the semantic layer schema to MCP clients, which
+use their own LLM to perform text-to-SQL translation. The server validates generated SQL for safety
+(no DDL, no data modification, single SELECT only), and executes read-only queries against the
+Postgres gold schema.
 
 The service runs as the `mcp_user` database role, which has read-only access to the `gold` schema
 only (least-privilege). It cannot write to any schema or access bronze/silver layers. See
@@ -21,15 +21,15 @@ only (least-privilege). It cannot write to any schema or access bronze/silver la
 The package follows a modular, testable design with clear separation of concerns. Read these in
 dependency order:
 
-- `src/semantic_query/config.py` — `DbSettings` (`DB_*` env vars), `LlmSettings` (`LLM_*` env vars), and
-  `SemanticLayerSettings` (`SEMANTIC_LAYER_PATH` env var), all `pydantic-settings`. Kept as three
-  independent classes on purpose: *where data is read from*, *how questions are translated*, and *what schema context is
-  provided* are orthogonal concerns. Don't merge them.
+- `src/semantic_query/config.py` — `DbSettings` (`DB_*` env vars) and `SemanticLayerSettings`
+  (`SEMANTIC_LAYER_PATH` env var), both `pydantic-settings`. Kept as two independent classes on
+  purpose: *where data is read from* and *what schema context is provided* are orthogonal concerns.
+  Don't merge them.
 - `src/semantic_query/semantic_layer.py` — Pydantic models for the semantic layer YAML file format (`ColumnDef`,
   `RelationshipDef`, `MeasureDef`, `EntityDef`, `SemanticLayer`). Includes parsing (`load_semantic_layer`), validation
   (`validate_relationships`), formatting (`format_semantic_layer`), and serialization (`serialize_semantic_layer`). The
   semantic layer
-  is the single source of truth for entity/column/relationship descriptions provided to the LLM.
+  is the single source of truth for entity/column/relationship descriptions provided to MCP clients.
 - `src/semantic_query/sql_validator.py` — Multi-layered SQL validation. `validate_sql()` returns a
   `ValidationResult` with `valid`, `error_message`, and `forbidden_keywords` fields. Validation
   layers run in sequence: keyword blocking (DDL, forbidden DML, procedural), statement counting (single SELECT only),
@@ -39,21 +39,12 @@ dependency order:
   and retry logic (via `tenacity`, matching `data_ingestion/sparql_client.py` pattern).
   `execute_readonly_query()` runs a validated SQL string and returns result rows as
   `list[dict[str, Any]]`.
-- `src/semantic_query/prompts.py` — Text-to-SQL prompt templates with placeholders for
-  `{semantic_layer_context}` and `{question}`. Prompt structure: schema context first, explicit
-  SELECT-only constraint, structured output format. This is the only place prompt text lives.
-- `src/semantic_query/llm_client.py` — Unified `LlmClient` Protocol with `generate_sql()` method.
-  Implementations: `AnthropicClient` (uses `anthropic` SDK), `OpenAiClient` (uses `openai` SDK),
-  `OllamaClient` (uses `requests` for HTTP API). All include retry logic with `tenacity`:
-  exponential backoff on timeouts, connection errors, HTTP 429/500/502/503/504, up to
-  `LLM_MAX_RETRIES` attempts. `create_llm_client()` factory function selects implementation based
-  on `LLM_PROVIDER` enum.
-- `src/semantic_query/server.py` — FastMCP application with two tools: `query_database` (accepts natural
-  language question, generates SQL via LLM, validates, executes, returns results or error) and
-  `get_schema` (returns semantic layer as JSON). Includes startup validation (load semantic layer,
-  validate LLM config, test database connection with `SELECT 1`) and shutdown handler (close
-  connection pool gracefully). Registers SIGTERM/SIGINT handlers.
-- `semantic_layer.yaml` — The semantic layer definition at project root (in `semantic-query-server/`), loaded via
+- `src/semantic_query/server.py` — FastMCP application with two tools: `execute_sql` (accepts SQL
+  generated by MCP clients, validates, executes, returns results or error) and `get_schema` (returns
+  semantic layer as JSON). Includes startup validation (load semantic layer, test database
+  connection with `SELECT 1`) and shutdown handler (close connection pool gracefully). Registers
+  SIGTERM/SIGINT handlers.
+- `semantic_layer.yaml` — The semantic layer definition at project root (in `/`), loaded via
   `SEMANTIC_LAYER_PATH` setting. Describes entities, columns, relationships, and measures for the
   gold schema. Can be updated without code changes to add new entities or relationships.
 
@@ -67,10 +58,10 @@ Follow the existing pattern:
    `../flyway/init/` — see `../flyway/AGENTS.md`).
 3. Run the MCP server startup validation to ensure the semantic layer parses and validates
    correctly.
-4. Test with natural language questions about the new entity via the `query_database` tool.
+4. Test with SQL queries about the new entity via the `execute_sql` tool.
 
-No code changes are required — the semantic layer is loaded at startup and provided to the LLM as
-context.
+No code changes are required — the semantic layer is loaded at startup and provided to MCP clients
+via `get_schema`.
 
 ### Logging
 
@@ -92,9 +83,8 @@ is available, matching the pattern used in `data_ingestion`.
 - **No ORM**: use SQLAlchemy Core via `db.py`'s `create_query_engine()`/`execute_readonly_query()`
   helpers for any database access rather than hand-rolling connection logic or introducing ORM
   models.
-- **Config is env-driven**: never hard-code DB host/credentials, LLM API keys, or semantic layer
-  paths in code; add new settings as fields on `DbSettings`/`LlmSettings`/`SemanticLayerSettings`
-  instead.
+- **Config is env-driven**: never hard-code DB host/credentials or semantic layer paths in code;
+  add new settings as fields on `DbSettings`/`SemanticLayerSettings` instead.
 - **Docstrings**: Google-style, required on public modules/functions/classes (ruff's `D` rules are
   enabled except `D100`/`D104`). Match the style already used throughout (`Parameters:`/`Returns:`/`Raises:`).
 - **Keyword arguments**: prefer calling functions with keyword arguments (`foo(a=b)`) over
@@ -111,9 +101,8 @@ is available, matching the pattern used in `data_ingestion`.
   existing code has no untyped public signatures.
 - **Tests**: `pytest` under `tests/unit/`, one test module per source module (`test_<module>.py`).
   Coverage gate is 80% (`--cov-fail-under=80`); run via `uv run task unit` / `uv run task
-  coverage`. `requests-mock` is the established way to stub HTTP calls to LLM APIs — don't hit
-  real Anthropic/OpenAI/Ollama endpoints from unit tests. Integration tests under `tests/unit/`
-  may use a real test database with sample gold schema data for end-to-end validation.
+  coverage`. Integration tests under `tests/unit/` may use a real test database with sample gold
+  schema data for end-to-end validation.
 - **Test-file lint exceptions**: `tests/**` has relaxed ruff rules (`D`, magic values, asserts,
   private-member access all allowed) — keep new tests consistent with that, don't add docstrings
   to test functions purely to satisfy a lint rule disabled for tests.
@@ -122,7 +111,7 @@ is available, matching the pattern used in `data_ingestion`.
 - **Secrets**: `detect-secrets` runs in pre-commit against `.secrets.baseline.json` (tests
   excluded). If a scan flags a new true secret, do not commit it; if it's a false positive, update
   the baseline via `uv run task audit-secrets`, don't hand-edit the baseline JSON. Never commit
-  real LLM API keys or database passwords to version control.
+  real database passwords to version control.
 - **Task runner**: prefer `uv run task <name>` over invoking the underlying tool directly (see
   `pyproject.toml`'s `[tool.taskipy.tasks]` for the full list: `unit`, `coverage`, `check-lint`,
   `lint`, `check-format`, `format`, `check-types`, `badge`, and the aggregate `tests` task). CI
@@ -138,25 +127,20 @@ is available, matching the pattern used in `data_ingestion`.
 
 ## Design patterns
 
-- **LLM client abstraction**: the `LlmClient` Protocol defines a single `generate_sql()` method.
-  All provider-specific implementations (`AnthropicClient`, `OpenAiClient`, `OllamaClient`) follow
-  this interface. Adding a new LLM provider means implementing the Protocol and updating the
-  factory function's provider enum, not changing call sites. Use the factory function (`create_llm_client()`) to
-  instantiate clients, not direct constructor calls.
-- **Validation before execution**: the `query_database` tool always calls `validate_sql()` before
+- **Validation before execution**: the `execute_sql` tool always calls `validate_sql()` before
   `execute_readonly_query()`. Never bypass validation — it's the security boundary between
-  LLM-generated SQL and the database.
+  client-generated SQL and the database.
 - **Pydantic for config and schema**: use Pydantic models for configuration (`DbSettings`,
-  `LlmSettings`, `SemanticLayerSettings`), semantic layer definitions (`SemanticLayer`,
-  `EntityDef`, etc.), and validation results (`ValidationResult`). Pydantic provides automatic
-  validation, type coercion, and descriptive error messages.
+  `SemanticLayerSettings`), semantic layer definitions (`SemanticLayer`, `EntityDef`, etc.), and
+  validation results (`ValidationResult`). Pydantic provides automatic validation, type coercion,
+  and descriptive error messages.
 - **Retry with tenacity**: use `tenacity` for retry/backoff on transient failures (network
   timeouts, rate limits, server errors). Configure `@retry` decorators with
   `stop=stop_after_attempt(settings.max_retries)`, `wait=wait_exponential()`, and
   `retry=retry_if_exception_type(...)`. Match the pattern from `data_ingestion/sparql_client.py`.
-- **FastMCP tools return dictionaries**: the `query_database` and `get_schema` tools return
-  plain dictionaries (JSON-serializable), not Pydantic models or SQLAlchemy result objects.
-  Convert results to `list[dict[str, Any]]` before returning.
+- **FastMCP tools return dictionaries**: the `execute_sql` and `get_schema` tools return plain
+  dictionaries (JSON-serializable), not Pydantic models or SQLAlchemy result objects. Convert
+  results to `list[dict[str, Any]]` before returning.
 
 ## Relationship to other sub-projects
 

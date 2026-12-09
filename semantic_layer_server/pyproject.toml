@@ -1,7 +1,7 @@
 [project]
-name = "semantic-query-server"
+name = "semantic_layer_server"
 version = "0.1.0"
-description = "FastMCP-based Model Context Protocol server for natural language querying over the gold-layer dimensional model."
+description = "FastMCP-based Model Context Protocol server for validating and executing SQL queries against the gold-layer dimensional model."
 readme = "README.md"
 requires-python = ">=3.14.6"
 dependencies = [
@@ -14,9 +14,6 @@ dependencies = [
     "sqlparse>=0.5.0",
     "pyyaml>=6.0.2",
     "tenacity>=9.0.0",
-    "anthropic>=0.39.0",
-    "openai>=1.54.0",
-    "requests>=2.32.3",
 ]
 
 [build-system]

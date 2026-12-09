@@ -16,13 +16,13 @@ jobs:
     name: Data Ingestion Tests
     uses: ./.github/workflows/data-ingestion-tests.yaml
 
-  semantic-query-server-tests:
-    name: Semantic Query Server Tests
-    uses: ./.github/workflows/semantic-query-server-tests.yaml
+  semantic_layer_server-tests:
+    name: Semantic Layer Server Tests
+    uses: ./.github/workflows/semantic_layer_server-tests.yaml
 
   release:
     name: Create tag and release
-    needs: [data-ingestion-tests, semantic-query-server-tests]
+    needs: [data-ingestion-tests, semantic_layer_server-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository

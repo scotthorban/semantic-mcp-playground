@@ -1,4 +1,4 @@
-name: Semantic Query Server Tests
+name: Semantic Layer Server Tests
 
 # Runs on pull requests. The release workflow also calls this file on pushes to main, so the
 # tests must pass on main before a release is created.
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: semantic-query-server
+        working-directory: semantic_layer_server
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -24,7 +24,7 @@ jobs:
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-          cache-dependency-glob: semantic-query-server/uv.lock
+          cache-dependency-glob: semantic_layer_server/uv.lock
 
       - name: Install dependencies
         run: uv sync --frozen

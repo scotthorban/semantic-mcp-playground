@@ -223,7 +223,7 @@ The implementation progresses from foundational infrastructure (project structur
 
 - [x] 9. Implement FastMCP server with tools
   - [x] 9.1 Create `src/mcp/server.py` with FastMCP application
-    - Create FastMCP app with name "semantic-query-server"
+    - Create FastMCP app with name ""
     - Implement startup validation: load semantic layer, validate LLM config, test database connection with `SELECT 1`
     - Implement shutdown handler: close database connection pool gracefully
     - Add logging for startup, shutdown, validation results at INFO level
@@ -340,10 +340,10 @@ The implementation progresses from foundational infrastructure (project structur
     - _Requirements: 10.9_
 
 - [x] 13. Final checkpoint - Complete verification
-  - Run full test suite: `uv run task tests` in `semantic-query-server/` directory
+  - Run full test suite: `uv run task tests` in `/` directory
   - Verify 80% code coverage threshold met
   - Verify lint, format, and type checks pass
-  - Build and test Docker image: `docker compose up --build semantic-query-server`
+  - Build and test Docker image: `docker compose up --build `
   - Test end-to-end: submit natural language question via MCP client and verify results
   - Test with multiple LLM providers (Claude, GPT-4, Ollama if available)
   - Test error scenarios: invalid SQL, database errors, LLM timeouts

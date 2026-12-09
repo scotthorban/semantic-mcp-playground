@@ -1,6 +1,6 @@
 """Integration tests for Docker Compose stack.
 
-Tests verify that the semantic-query-server service starts correctly within the Docker Compose
+Tests verify that the  service starts correctly within the Docker Compose
 environment, depends on flyway-init completing successfully, can connect to the postgres service,
 and logs indicate successful startup validation.
 
@@ -16,10 +16,10 @@ import pytest
 
 @pytest.mark.integration
 def test_docker_compose_build_succeeds() -> None:
-    """Test that docker compose up --build semantic-query-server succeeds."""
-    # Build the semantic-query-server service (and its dependencies)
+    """Test that docker compose up --build  succeeds."""
+    # Build the  service (and its dependencies)
     result = subprocess.run(
-        ["docker", "compose", "build", "semantic-query-server"],
+        ["docker", "compose", "build", ""],
         cwd="../..",  # Run from repo root
         capture_output=True,
         text=True,
@@ -33,10 +33,10 @@ def test_docker_compose_build_succeeds() -> None:
 @pytest.mark.integration
 def test_mcp_service_starts_after_flyway_init() -> None:
     """Test that MCP service starts after flyway-init completes successfully."""
-    # Start the full stack up to and including semantic-query-server
+    # Start the full stack up to and including
     # Use --no-start to verify dependency order without actually running
     result = subprocess.run(
-        ["docker", "compose", "up", "--no-start", "semantic-query-server"],
+        ["docker", "compose", "up", "--no-start", ""],
         cwd="../..",  # Run from repo root
         capture_output=True,
         text=True,
@@ -46,7 +46,7 @@ def test_mcp_service_starts_after_flyway_init() -> None:
 
     assert result.returncode == 0, f"Compose up failed: {result.stderr}"
 
-    # Verify semantic-query-server container was created
+    # Verify  container was created
     result = subprocess.run(
         ["docker", "ps", "-a", "--filter", "name=semantic_query_server_container", "--format", "{{.Names}}"],
         capture_output=True,
@@ -68,7 +68,7 @@ def test_mcp_service_logs_successful_startup(tmp_path) -> None:
     """
     # Start services in detached mode
     subprocess.run(
-        ["docker", "compose", "up", "-d", "semantic-query-server"],
+        ["docker", "compose", "up", "-d", ""],
         cwd="../..",
         check=True,
         timeout=300,
@@ -89,7 +89,7 @@ def test_mcp_service_logs_successful_startup(tmp_path) -> None:
             if "Up" in result.stdout:
                 # Container is running, check logs
                 log_result = subprocess.run(
-                    ["docker", "compose", "logs", "semantic-query-server"],
+                    ["docker", "compose", "logs", ""],
                     cwd="../..",
                     capture_output=True,
                     text=True,
@@ -108,7 +108,7 @@ def test_mcp_service_logs_successful_startup(tmp_path) -> None:
         # If we get here, startup didn't succeed within timeout
         # Dump logs for debugging
         log_result = subprocess.run(
-            ["docker", "compose", "logs", "semantic-query-server"],
+            ["docker", "compose", "logs", ""],
             cwd="../..",
             capture_output=True,
             text=True,
@@ -137,7 +137,7 @@ def test_mcp_service_can_connect_to_postgres(tmp_path) -> None:
     """
     # Start services in detached mode
     subprocess.run(
-        ["docker", "compose", "up", "-d", "semantic-query-server"],
+        ["docker", "compose", "up", "-d", ""],
         cwd="../..",
         check=True,
         timeout=300,
@@ -147,7 +147,7 @@ def test_mcp_service_can_connect_to_postgres(tmp_path) -> None:
         # Wait for startup and check logs for database connection
         for _ in range(60):
             log_result = subprocess.run(
-                ["docker", "compose", "logs", "semantic-query-server"],
+                ["docker", "compose", "logs", ""],
                 cwd="../..",
                 capture_output=True,
                 text=True,

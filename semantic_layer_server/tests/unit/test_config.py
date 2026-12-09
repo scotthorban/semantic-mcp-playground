@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from semantic_query.config import DbSettings, LlmProvider, LlmSettings, SemanticLayerSettings
+from semantic_query.config import DbSettings, SemanticLayerSettings
 
 
 class TestDbSettings:
@@ -81,72 +81,6 @@ class TestDbSettings:
         assert "port" in str(exc_info.value).lower()
 
 
-class TestLlmSettings:
-    """Test suite for LlmSettings configuration model."""
-
-    def test_loads_from_environment_variables(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("LLM_PROVIDER", "anthropic")
-        monkeypatch.setenv("LLM_API_KEY", "test-api-key")
-        monkeypatch.setenv("LLM_MODEL", "claude-3-5-sonnet-20241022")
-        monkeypatch.setenv("LLM_BASE_URL", "https://api.anthropic.com")
-        monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "60.0")
-        monkeypatch.setenv("LLM_MAX_RETRIES", "5")
-
-        settings = LlmSettings()
-
-        assert settings.provider == LlmProvider.ANTHROPIC
-        assert settings.api_key is not None
-        assert settings.api_key.get_secret_value() == "test-api-key"
-        assert settings.model == "claude-3-5-sonnet-20241022"
-        assert settings.base_url == "https://api.anthropic.com"
-        assert settings.timeout_seconds == 60.0
-        assert settings.max_retries == 5
-
-    def test_validates_provider_enum_values(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("LLM_PROVIDER", "invalid-provider")
-        monkeypatch.setenv("LLM_MODEL", "some-model")
-
-        with pytest.raises(ValidationError) as exc_info:
-            LlmSettings()
-
-        error_str = str(exc_info.value)
-        assert "provider" in error_str.lower()
-
-    def test_accepts_valid_provider_enum_values(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        for provider in ["anthropic", "openai", "ollama"]:
-            monkeypatch.setenv("LLM_PROVIDER", provider)
-            monkeypatch.setenv("LLM_MODEL", "test-model")
-
-            settings = LlmSettings()
-
-            assert settings.provider.value == provider
-
-    def test_defaults_for_timeout_and_max_retries(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("LLM_PROVIDER", "anthropic")
-        monkeypatch.setenv("LLM_MODEL", "claude-3-5-sonnet-20241022")
-
-        settings = LlmSettings()
-
-        assert settings.timeout_seconds == 30.0
-        assert settings.max_retries == 3
-
-    def test_api_key_is_optional(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("LLM_PROVIDER", "ollama")
-        monkeypatch.setenv("LLM_MODEL", "llama3.3")
-
-        settings = LlmSettings()
-
-        assert settings.api_key is None
-
-    def test_base_url_is_optional(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("LLM_PROVIDER", "anthropic")
-        monkeypatch.setenv("LLM_MODEL", "claude-3-5-sonnet-20241022")
-
-        settings = LlmSettings()
-
-        assert settings.base_url is None
-
-
 class TestSemanticLayerSettings:
     """Test suite for SemanticLayerSettings configuration model."""
 
@@ -196,22 +130,6 @@ class TestEnvFileLoading:
         assert settings.user == "env-file-user"
         assert settings.password.get_secret_value() == "env-file-password"
         assert settings.database == "env-file-database"
-
-    def test_llm_settings_loads_from_env_file(self, tmp_path: Path) -> None:
-        env_file = tmp_path / ".env"
-        env_file.write_text("LLM_PROVIDER=openai\nLLM_API_KEY=env-file-key\nLLM_MODEL=gpt-4\n")
-
-        # Clear any existing LLM_* environment variables
-        for key in list(os.environ.keys()):
-            if key.startswith("LLM_"):
-                del os.environ[key]
-
-        settings = LlmSettings(_env_file=str(env_file))
-
-        assert settings.provider == LlmProvider.OPENAI
-        assert settings.api_key is not None
-        assert settings.api_key.get_secret_value() == "env-file-key"
-        assert settings.model == "gpt-4"
 
     def test_semantic_layer_settings_loads_from_env_file(self, tmp_path: Path) -> None:
         env_file = tmp_path / ".env"

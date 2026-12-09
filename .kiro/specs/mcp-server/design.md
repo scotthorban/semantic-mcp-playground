@@ -380,7 +380,7 @@ FastMCP application with tool definitions:
 ```python
 from fastmcp import FastMCP
 
-mcp = FastMCP(name="semantic-query-server")
+mcp = FastMCP(name="")
 
 
 @mcp.tool()

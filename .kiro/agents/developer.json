@@ -9,7 +9,7 @@
     "file://data_ingestion/AGENTS.md",
     "file://dbt/AGENTS.md",
     "file://flyway/AGENTS.md",
-    "file://semantic-query-server/AGENTS.md",
+    "file:///AGENTS.md",
     "skill://.kiro/skills/**/SKILL.md"
   ],
   "tools": [
@@ -58,10 +58,10 @@
           "data_ingestion/src/**/*.py",
           "data_ingestion/tests/**/*.py",
           "data_ingestion/src/**/*.rq",
-          "semantic-query-server/src/**/*.py",
-          "semantic-query-server/tests/**/*.py",
-          "semantic-query-server/*.yaml",
-          "semantic-query-server/*.yml",
+          "/src/**/*.py",
+          "/tests/**/*.py",
+          "/*.yaml",
+          "/*.yml",
           "dbt/models/**/*.sql",
           "dbt/models/**/*.yml",
           "dbt/tests/**/*.sql",

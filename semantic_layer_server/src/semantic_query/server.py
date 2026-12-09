@@ -1,16 +1,16 @@
-"""FastMCP server for natural language database queries.
+"""FastMCP server for SQL execution against the gold schema.
 
-This module implements a Model Context Protocol (MCP) server that accepts natural language
-questions, translates them to SQL using LLM providers, validates the generated SQL for safety, and
-executes read-only queries against the gold schema.
+This module implements a Model Context Protocol (MCP) server that validates and executes SQL
+queries against the gold schema. MCP clients use their own LLM to generate SQL based on the
+semantic layer context provided by the server.
 
 The server provides two tools:
-- `query_database`: translates natural language to SQL and returns query results
+- `execute_sql`: validates and executes SQL provided by MCP clients
 - `get_schema`: returns the semantic layer schema as JSON
 
-Startup validation ensures the semantic layer loads correctly, the LLM client is configured, and
-the database connection is healthy before accepting requests. Shutdown handlers ensure graceful
-cleanup of database connections and resources.
+Startup validation ensures the semantic layer loads correctly and the database connection is
+healthy before accepting requests. Shutdown handlers ensure graceful cleanup of database
+connections and resources.
 """
 
 import logging
@@ -24,13 +24,10 @@ from fastmcp import FastMCP
 from sqlalchemy import Engine
 from sqlalchemy.exc import DBAPIError
 
-from semantic_query.config import DbSettings, LlmSettings, SemanticLayerSettings
+from semantic_query.config import DbSettings, SemanticLayerSettings
 from semantic_query.db import create_query_engine, execute_readonly_query
-from semantic_query.llm_client import LlmApiError, create_llm_client
-from semantic_query.prompts import TEXT_TO_SQL_PROMPT
 from semantic_query.semantic_layer import (
     SemanticLayer,
-    format_semantic_layer,
     load_semantic_layer,
     validate_relationships,
 )
@@ -43,18 +40,18 @@ _engine: Engine | None = None
 _semantic_layer: SemanticLayer | None = None
 
 # Create FastMCP application
-mcp = FastMCP(name="semantic-query-server")
+mcp = FastMCP(name="")
 
 
 def _initialize_server() -> None:
-    """Initialize server components: load semantic layer, create database engine, validate LLM config.
+    """Initialize server components: load semantic layer and create database engine.
 
     This function runs at server startup and performs validation to ensure all required
     configuration is present and all services are reachable before accepting requests.
 
     Raises:
-        SystemExit: If initialization fails (semantic layer invalid, database unreachable, LLM
-            misconfigured). The server will not start.
+        SystemExit: If initialization fails (semantic layer invalid or database unreachable).
+            The server will not start.
     """
     global _engine, _semantic_layer  # noqa: PLW0603
 
@@ -79,18 +76,6 @@ def _initialize_server() -> None:
         )
     except Exception:
         logger.exception("Failed to load semantic layer")
-        sys.exit(1)
-
-    # Validate LLM configuration
-    try:
-        llm_settings = LlmSettings()
-        logger.info("LLM provider configured: %s with model %s", llm_settings.provider, llm_settings.model)
-
-        # Create LLM client to validate configuration (don't store it; we create fresh clients per request)
-        create_llm_client(settings=llm_settings)
-        logger.info("LLM client configuration validated successfully")
-    except Exception:
-        logger.exception("Failed to validate LLM configuration")
         sys.exit(1)
 
     # Create database engine and test connection
@@ -157,33 +142,32 @@ def _register_signal_handlers() -> None:
 
 
 @mcp.tool()
-def query_database(question: str) -> dict[str, Any]:
-    """Execute a natural language query against the gold schema.
+def execute_sql(sql: str) -> dict[str, Any]:
+    """Execute a validated SQL query against the gold schema.
 
-    Translates the natural language question to SQL using an LLM, validates the generated SQL for
-    safety (no DDL, no data modification, single SELECT only), and executes it against the
-    database. Returns results as JSON-serializable dictionaries or error details if validation or
-    execution fails.
+    Validates the provided SQL for safety (no DDL, no data modification, single SELECT only), and
+    executes it against the database. Returns results as JSON-serializable dictionaries or error
+    details if validation or execution fails.
 
     Parameters:
-        question: Natural language question from the user (e.g., "How many continents are there?")
+        sql: SQL SELECT query to execute (must be a single SELECT statement)
 
     Returns:
         A dictionary with one of two structures:
 
         Success structure:
         - `results`: list of result row dictionaries with column names as keys
-        - `sql`: the generated SQL query that was executed
+        - `sql`: the SQL query that was executed
         - `row_count`: number of rows returned
         - `execution_time_seconds`: query execution time in seconds
 
         Error structure:
         - `error`: descriptive error message
-        - `sql`: the generated SQL query (if generation succeeded)
+        - `sql`: the SQL query provided (included for debugging)
         - `validation_errors`: list of validation errors (if validation failed)
 
     Examples:
-        >>> query_database(question="How many continents are there?")
+        >>> execute_sql(sql="SELECT COUNT(*) AS count FROM gold.continent")
         {
             "results": [{"count": 7}],
             "sql": "SELECT COUNT(*) AS count FROM gold.continent",
@@ -191,7 +175,7 @@ def query_database(question: str) -> dict[str, Any]:
             "execution_time_seconds": 0.023
         }
 
-        >>> query_database(question="DROP TABLE gold.continent")
+        >>> execute_sql(sql="DROP TABLE gold.continent")
         {
             "error": "SQL validation failed: SQL contains forbidden DDL keywords: DROP",
             "sql": "DROP TABLE gold.continent",
@@ -203,29 +187,13 @@ def query_database(question: str) -> dict[str, Any]:
             "error": "Server not initialized. Semantic layer or database engine is unavailable.",
         }
 
-    logger.info("Received natural language question: %s", question)
+    logger.info("Received SQL query for execution: %s", sql)
 
     start_time = time.time()
 
     try:
-        # Load semantic layer context for LLM
-        semantic_layer_context = format_semantic_layer(semantic_layer=_semantic_layer)
-
-        # Create LLM client and generate SQL
-        llm_settings = LlmSettings()
-        llm_client = create_llm_client(settings=llm_settings)
-
-        logger.info("Generating SQL using %s (%s)", llm_settings.provider, llm_settings.model)
-        generated_sql = llm_client.generate_sql(
-            question=question,
-            semantic_layer_context=semantic_layer_context,
-            prompt_template=TEXT_TO_SQL_PROMPT,
-        )
-
-        logger.info("Generated SQL: %s", generated_sql)
-
-        # Validate generated SQL
-        validation_result = validate_sql(sql=generated_sql)
+        # Validate SQL
+        validation_result = validate_sql(sql=sql)
         if not validation_result.valid:
             logger.error(
                 "SQL validation failed: %s (forbidden keywords: %s)",
@@ -234,13 +202,13 @@ def query_database(question: str) -> dict[str, Any]:
             )
             return {
                 "error": f"SQL validation failed: {validation_result.error_message}",
-                "sql": generated_sql,
+                "sql": sql,
                 "validation_errors": validation_result.forbidden_keywords,
             }
 
         # Execute validated SQL
         logger.info("Executing validated SQL query")
-        results = execute_readonly_query(engine=_engine, sql=generated_sql)
+        results = execute_readonly_query(engine=_engine, sql=sql)
 
         execution_time = time.time() - start_time
         logger.info(
@@ -251,33 +219,23 @@ def query_database(question: str) -> dict[str, Any]:
 
         return {
             "results": results,
-            "sql": generated_sql,
+            "sql": sql,
             "row_count": len(results),
             "execution_time_seconds": round(execution_time, 3),
         }
 
-    except LlmApiError as e:
-        logger.exception("LLM API error")
-        return {
-            "error": f"LLM API error: {e!s}",
-        }
-
     except DBAPIError as e:
         logger.exception("Database error")
-        # Try to include the generated SQL if available
-        sql_info = {}
-        if "generated_sql" in locals():
-            sql_info["sql"] = generated_sql
-
         return {
             "error": f"Database error: {e!s}",
-            **sql_info,
+            "sql": sql,
         }
 
     except Exception as e:
         logger.exception("Unexpected error processing query")
         return {
             "error": f"Unexpected error: {e!s}",
+            "sql": sql,
         }
 
 

@@ -880,9 +880,9 @@ class TestSemanticLayerYAMLIntegration:
 
     def test_load_semantic_layer_yaml_file(self):
         """Test loading the actual semantic_layer.yaml file succeeds."""
-        # Determine path relative to the semantic-query-server directory
-        # Test files are in semantic-query-server/tests/unit/
-        # semantic_layer.yaml is in semantic-query-server/
+        # Determine path relative to the  directory
+        # Test files are in /tests/unit/
+        # semantic_layer.yaml is in /
         project_root = Path(__file__).parent.parent.parent
         yaml_path = project_root / "semantic_layer.yaml"
 

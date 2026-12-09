@@ -3,33 +3,80 @@
 ### 1. Description
 
 A fully local, Docker-Compose-managed data pipeline exploring how scraping, orchestration, data modelling,
-semantic layers, and MCP servers fit together in practice.
+semantic layers, and MCP servers fit together. The pipeline implements a medallion architecture
+(bronze → silver → gold) and exposes the gold layer through a FastMCP-based natural language query interface.
 
-Currently configured:
-- A local postgres database with Flyway schema migrations for the bronze medallion layer.
-- A `data_ingestion` package (see `data_ingestion/README.md`) that fetches airport, country and
-  continent reference data from Wikidata via SPARQL and loads it into the bronze tables. It runs
-  as part of `docker compose up`, after the Flyway migrations complete.
-- A `dbt` project (see `dbt/AGENTS.md`) that declares the bronze tables as sources and tests them.
-  It runs as a one-off `dbt build` service after the Flyway migrations complete. Transformations
-  into the silver and gold layers will be added later.
+**Components:**
+- **Postgres database** with Flyway-managed schema migrations for all medallion layers (bronze, silver, gold)
+- **data_ingestion** package (Python 3.14.6): Fetches airport, country, and continent reference data from
+  Wikidata via SPARQL and loads it into bronze tables
+- **dbt project** (Python 3.13): Transforms bronze data through silver layers (`slvr_l1`, `slvr_l2`) into
+  the gold dimensional model (continents, countries, airports, relationships)
+- **semantic_layer_server** (Python 3.14.6): FastMCP-based Model Context Protocol server that validates
+  and executes SQL queries against the gold layer. MCP clients use their own LLM to generate SQL based on
+  semantic layer context (supports any MCP client: Kiro, Claude Desktop, etc.)
+
+See `AGENTS.md` for detailed architecture documentation and sub-project `README.md` files for component-specific details.
 
 ### 2. Local Run
 
-Services are invoked via Docker compose.
-
 ```shell
-# To start all services (postgres, flyway migrations, then data ingestion and dbt)
+# Start the full pipeline (postgres, migrations, data ingestion, dbt)
 docker compose up --build
 
-# To stop all services
+# Start with the semantic layer server
+docker compose up --build semantic_layer_server
+
+# Stop all services
 docker compose down
 
-# To teardown all services and clean up (requires image re-download)
+# Full teardown (removes volumes)
 docker compose down -v --remove-orphans
 ```
 
-The `fetch-airports`, `fetch-countries` and `fetch-continents` services connect to Postgres using
-`DB_*` environment variables (see `docker-compose.yaml`). To point them at a different database
-(e.g. an externally hosted one) instead of the local `postgres` service, override those variables
-rather than editing the fetchers themselves.
+### 3. Connecting an AI Assistant to the Semantic Layer Server
+
+The semantic layer server runs as a stdio-based FastMCP server. To connect an AI assistant:
+
+**Prerequisites:**
+- The full pipeline must be running: `docker compose up --build` completes successfully
+
+**Using Kiro or other MCP clients:**
+
+The semantic layer server follows a bring-your-own-LLM (BYOLLM) architecture:
+
+1. The MCP client calls `get_schema()` to retrieve the semantic layer (entities, columns, relationships)
+2. The client's own LLM generates SQL based on the user's question and semantic layer context
+3. The client calls `execute_sql(sql="...")` with the generated SQL
+4. The server validates the SQL (no DDL/DML, single SELECT only) and executes it
+5. Results are returned to the client
+
+**Available MCP tools:**
+- `execute_sql(sql: str)` — Validates and executes SQL provided by the client
+- `get_schema()` — Returns semantic layer schema (entities, relationships, measures)
+
+**Example MCP client configuration:**
+
+```json
+{
+  "mcpServers": {
+    "semantic-layer": {
+      "command": "docker",
+      "args": [
+        "run",
+        "--rm",
+        "-i",
+        "--network", "semantic-mcp-playground_default",
+        "-e", "DB_HOST=postgres",
+        "-e", "DB_PORT=5432",
+        "-e", "DB_USER=mcp_user",
+        "-e", "DB_PASSWORD=mcp_user",
+        "-e", "DB_DATABASE=postgres",
+        "semantic-mcp-playground-semantic_layer_server"
+      ]
+    }
+  }
+}
+```
+
+See `semantic_layer_server/README.md` for detailed configuration options and examples.
