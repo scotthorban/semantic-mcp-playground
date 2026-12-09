@@ -339,11 +339,11 @@ The implementation progresses from foundational infrastructure (project structur
     - Ensure version matches CHANGELOG.md heading
     - _Requirements: 10.9_
 
-- [ ] 13. Final checkpoint - Complete verification
-  - Run full test suite: `uv run task tests` in `mcp/` directory
+- [x] 13. Final checkpoint - Complete verification
+  - Run full test suite: `uv run task tests` in `semantic-query-server/` directory
   - Verify 80% code coverage threshold met
   - Verify lint, format, and type checks pass
-  - Build and test Docker image: `docker compose up --build mcp`
+  - Build and test Docker image: `docker compose up --build semantic-query-server`
   - Test end-to-end: submit natural language question via MCP client and verify results
   - Test with multiple LLM providers (Claude, GPT-4, Ollama if available)
   - Test error scenarios: invalid SQL, database errors, LLM timeouts
