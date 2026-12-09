@@ -72,6 +72,7 @@ ignore = [
     "PT019", # flake8 pytest: Fixture without value injected as parameter
     "S101", # flake8 bandit: Use of assert detected (disabling allows asserts in tests)
     "S106", # flake8 bandit: Possible hardcoded password (test fixtures use hardcoded passwords)
+    "S607", # flake8 bandit: Starting a process with a partial executable path (acceptable in tests)
     "SLF001", # flake8 self: Private member accessed
 ]
 

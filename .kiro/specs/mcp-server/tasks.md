@@ -277,8 +277,8 @@ The implementation progresses from foundational infrastructure (project structur
   - Fix any integration issues
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Create Docker integration
-  - [ ] 11.1 Create `mcp/Dockerfile` with multi-stage build
+- [x] 11. Create Docker integration
+  - [x] 11.1 Create `mcp/Dockerfile` with multi-stage build
     - Builder stage: use `python:3.14.6-slim`, install uv, copy `pyproject.toml` and `uv.lock`, run `uv sync --frozen`
     - Runtime stage: use `python:3.14.6-slim`, create non-root `app` user (uid 1000), copy `.venv` from builder
     - Copy `src/` directory and `semantic_layer.yaml` into image
@@ -287,7 +287,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Set `CMD` to run `python -m mcp.server`
     - _Requirements: 9.1, 9.2, 9.7_
   
-  - [ ] 11.2 Add MCP service to `docker-compose.yaml`
+  - [x] 11.2 Add MCP service to `docker-compose.yaml`
     - Add `mcp` service with build context `./mcp`
     - Add `depends_on` for `flyway-init` with `condition: service_completed_successfully`
     - Pass `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` environment variables
@@ -296,7 +296,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Add to `semantic-mcp-network` network
     - _Requirements: 9.3, 9.4, 9.5, 9.6_
   
-  - [ ] `*` 11.3 Write integration test for Docker Compose stack
+  - [x] `*` 11.3 Write integration test for Docker Compose stack
     - Test `docker compose up --build mcp` succeeds
     - Test MCP service starts after `flyway-init` completes
     - Test MCP service logs indicate successful startup validation
