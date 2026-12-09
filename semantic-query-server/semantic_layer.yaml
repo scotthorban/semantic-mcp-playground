@@ -1,0 +1,225 @@
+version: "1.0"
+
+entities:
+  continent:
+    table_name: gold.continent
+    primary_key:
+      - continent_id
+    description: Geographic continents with aggregated area and population statistics
+    columns:
+      - name: continent_id
+        type: BIGINT
+        description: Unique identifier for the continent (from Wikidata QID)
+        nullable: false
+      - name: continent_name
+        type: TEXT
+        description: Name of the continent (e.g., Africa, Europe, Asia)
+        nullable: false
+      - name: area_km2
+        type: NUMERIC
+        description: Total land area of the continent in square kilometers
+        nullable: true
+      - name: population
+        type: NUMERIC
+        description: Total population of the continent (rounded to significant figures)
+        nullable: true
+      - name: data_source
+        type: TEXT
+        description: Source of the data (e.g., wikidata)
+        nullable: false
+      - name: inserted_at
+        type: TIMESTAMPTZ
+        description: Timestamp when the record was inserted into the database
+        nullable: false
+    relationships:
+      - target_entity: country_continent
+        cardinality: one-to-many
+        join_columns:
+          continent_id: continent_id
+        description: Bridge table linking this continent to countries
+    measures:
+      - name: continent_count
+        formula: COUNT(*)
+        aggregation: count
+        description: Total number of continents
+      - name: total_continental_area
+        formula: SUM(area_km2)
+        aggregation: sum
+        description: Total land area across selected continents
+      - name: total_continental_population
+        formula: SUM(population)
+        aggregation: sum
+        description: Total population across selected continents
+      - name: average_continental_area
+        formula: AVG(area_km2)
+        aggregation: avg
+        description: Average land area per continent
+      - name: average_continental_population
+        formula: AVG(population)
+        aggregation: avg
+        description: Average population per continent
+
+  country:
+    table_name: gold.country
+    primary_key:
+      - country_id
+    description: Countries and territories with geographic and demographic information
+    columns:
+      - name: country_id
+        type: BIGINT
+        description: Unique identifier for the country (from Wikidata QID)
+        nullable: false
+      - name: country_name
+        type: TEXT
+        description: Official name of the country or territory
+        nullable: false
+      - name: iso2
+        type: TEXT
+        description: ISO 3166-1 alpha-2 two-letter country code
+        nullable: false
+      - name: iso3
+        type: TEXT
+        description: ISO 3166-1 alpha-3 three-letter country code
+        nullable: true
+      - name: area_km2
+        type: NUMERIC
+        description: Total land area in square kilometers
+        nullable: true
+      - name: population
+        type: NUMERIC
+        description: Total population
+        nullable: true
+      - name: data_source
+        type: TEXT
+        description: Source of the data (e.g., wikidata)
+        nullable: false
+      - name: inserted_at
+        type: TIMESTAMPTZ
+        description: Timestamp when the record was inserted into the database
+        nullable: false
+    relationships:
+      - target_entity: country_continent
+        cardinality: one-to-many
+        join_columns:
+          country_id: country_id
+        description: Bridge table linking this country to continents
+      - target_entity: airport
+        cardinality: one-to-many
+        join_columns:
+          country_id: country_id
+        description: Airports located in this country
+    measures:
+      - name: country_count
+        formula: COUNT(*)
+        aggregation: count
+        description: Total number of countries
+      - name: total_country_area
+        formula: SUM(area_km2)
+        aggregation: sum
+        description: Total land area across selected countries
+      - name: total_country_population
+        formula: SUM(population)
+        aggregation: sum
+        description: Total population across selected countries
+      - name: average_country_area
+        formula: AVG(area_km2)
+        aggregation: avg
+        description: Average land area per country
+      - name: average_country_population
+        formula: AVG(population)
+        aggregation: avg
+        description: Average population per country
+
+  country_continent:
+    table_name: gold.country_continent
+    primary_key:
+      - country_id
+      - continent_id
+    description: Bridge table linking countries to their associated continents (handles many-to-many relationships)
+    columns:
+      - name: country_id
+        type: BIGINT
+        description: Foreign key to the country table
+        nullable: false
+      - name: continent_id
+        type: BIGINT
+        description: Foreign key to the continent table
+        nullable: false
+      - name: data_source
+        type: TEXT
+        description: Source of the data (e.g., wikidata)
+        nullable: false
+      - name: inserted_at
+        type: TIMESTAMPTZ
+        description: Timestamp when the record was inserted into the database
+        nullable: false
+    relationships:
+      - target_entity: country
+        cardinality: many-to-one
+        join_columns:
+          country_id: country_id
+        description: The country in this country-continent association
+      - target_entity: continent
+        cardinality: many-to-one
+        join_columns:
+          continent_id: continent_id
+        description: The continent in this country-continent association
+    measures:
+      - name: association_count
+        formula: COUNT(*)
+        aggregation: count
+        description: Total number of country-continent associations
+
+  airport:
+    table_name: gold.airport
+    primary_key:
+      - airport_id
+    description: Airports worldwide with location coordinates and country association
+    columns:
+      - name: airport_id
+        type: BIGINT
+        description: Unique identifier for the airport (from Wikidata QID)
+        nullable: false
+      - name: airport_name
+        type: TEXT
+        description: Official name of the airport
+        nullable: false
+      - name: iata_code
+        type: TEXT
+        description: IATA three-letter airport code (e.g., LAX, JFK, LHR)
+        nullable: true
+      - name: longitude
+        type: NUMERIC
+        description: Geographic longitude in decimal degrees (range -180 to 180)
+        nullable: false
+      - name: latitude
+        type: NUMERIC
+        description: Geographic latitude in decimal degrees (range -90 to 90)
+        nullable: false
+      - name: country_id
+        type: BIGINT
+        description: Foreign key to the country where this airport is located
+        nullable: false
+      - name: data_source
+        type: TEXT
+        description: Source of the data (e.g., wikidata)
+        nullable: false
+      - name: inserted_at
+        type: TIMESTAMPTZ
+        description: Timestamp when the record was inserted into the database
+        nullable: false
+    relationships:
+      - target_entity: country
+        cardinality: many-to-one
+        join_columns:
+          country_id: country_id
+        description: The country where this airport is located
+    measures:
+      - name: airport_count
+        formula: COUNT(*)
+        aggregation: count
+        description: Total number of airports
+      - name: airports_with_iata
+        formula: COUNT(iata_code)
+        aggregation: count
+        description: Number of airports with IATA codes

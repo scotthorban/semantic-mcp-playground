@@ -873,3 +873,128 @@ class TestPropertyRoundTrip:
 
         # Run the property test
         property_test()
+
+
+class TestSemanticLayerYAMLIntegration:
+    """Integration tests for semantic_layer.yaml file."""
+
+    def test_load_semantic_layer_yaml_file(self):
+        """Test loading the actual semantic_layer.yaml file succeeds."""
+        # Determine path relative to the semantic-query-server directory
+        # Test files are in semantic-query-server/tests/unit/
+        # semantic_layer.yaml is in semantic-query-server/
+        project_root = Path(__file__).parent.parent.parent
+        yaml_path = project_root / "semantic_layer.yaml"
+
+        layer = load_semantic_layer(path=yaml_path)
+
+        assert layer is not None
+        assert layer.version == "1.0"
+        assert len(layer.entities) > 0
+
+    def test_semantic_layer_yaml_all_entities_parse(self):
+        """Test all entities in semantic_layer.yaml parse correctly."""
+        project_root = Path(__file__).parent.parent.parent
+        yaml_path = project_root / "semantic_layer.yaml"
+
+        layer = load_semantic_layer(path=yaml_path)
+
+        # Verify expected entities are present
+        expected_entities = {"continent", "country", "country_continent", "airport"}
+        assert set(layer.entities.keys()) == expected_entities
+
+        # Verify each entity has required attributes
+        for entity in layer.entities.values():
+            assert entity.table_name.startswith("gold.")
+            assert len(entity.primary_key) > 0
+            assert len(entity.description) > 0
+            assert len(entity.columns) > 0
+
+    def test_semantic_layer_yaml_relationships_validate(self):
+        """Test all relationships in semantic_layer.yaml validate (foreign key columns exist)."""
+        project_root = Path(__file__).parent.parent.parent
+        yaml_path = project_root / "semantic_layer.yaml"
+
+        layer = load_semantic_layer(path=yaml_path)
+
+        # Should not raise ValueError
+        validate_relationships(semantic_layer=layer)
+
+    def test_semantic_layer_yaml_round_trip_serialization(self):
+        """Test round-trip serialization of semantic_layer.yaml produces valid YAML."""
+        project_root = Path(__file__).parent.parent.parent
+        yaml_path = project_root / "semantic_layer.yaml"
+
+        # Load original
+        original_layer = load_semantic_layer(path=yaml_path)
+
+        # Serialize to YAML string
+        serialized_yaml = serialize_semantic_layer(semantic_layer=original_layer)
+
+        # Parse back from YAML string
+        parsed_data = yaml.safe_load(serialized_yaml)
+        deserialized_layer = SemanticLayer(**parsed_data)
+
+        # Verify equivalence
+        assert deserialized_layer.version == original_layer.version
+        assert deserialized_layer.entities.keys() == original_layer.entities.keys()
+
+        # Verify each entity preserved
+        for entity_name in original_layer.entities:
+            orig_entity = original_layer.entities[entity_name]
+            deser_entity = deserialized_layer.entities[entity_name]
+
+            assert deser_entity.table_name == orig_entity.table_name
+            assert deser_entity.primary_key == orig_entity.primary_key
+            assert deser_entity.description == orig_entity.description
+            assert len(deser_entity.columns) == len(orig_entity.columns)
+            assert len(deser_entity.relationships) == len(orig_entity.relationships)
+            assert len(deser_entity.measures) == len(orig_entity.measures)
+
+    def test_semantic_layer_yaml_entity_details(self):
+        """Test specific entity details in semantic_layer.yaml."""
+        project_root = Path(__file__).parent.parent.parent
+        yaml_path = project_root / "semantic_layer.yaml"
+
+        layer = load_semantic_layer(path=yaml_path)
+
+        # Test continent entity
+        continent = layer.entities["continent"]
+        assert continent.table_name == "gold.continent"
+        assert continent.primary_key == ["continent_id"]
+        continent_col_names = {col.name for col in continent.columns}
+        assert "continent_id" in continent_col_names
+        assert "continent_name" in continent_col_names
+        assert "area_km2" in continent_col_names
+        assert "population" in continent_col_names
+        assert len(continent.measures) > 0
+
+        # Test country entity
+        country = layer.entities["country"]
+        assert country.table_name == "gold.country"
+        assert country.primary_key == ["country_id"]
+        country_col_names = {col.name for col in country.columns}
+        assert "country_id" in country_col_names
+        assert "country_name" in country_col_names
+        assert "iso2" in country_col_names
+        assert len(country.relationships) > 0
+
+        # Test country_continent bridge entity
+        country_continent = layer.entities["country_continent"]
+        assert country_continent.table_name == "gold.country_continent"
+        assert set(country_continent.primary_key) == {"country_id", "continent_id"}
+        cc_col_names = {col.name for col in country_continent.columns}
+        assert "country_id" in cc_col_names
+        assert "continent_id" in cc_col_names
+
+        # Test airport entity
+        airport = layer.entities["airport"]
+        assert airport.table_name == "gold.airport"
+        assert airport.primary_key == ["airport_id"]
+        airport_col_names = {col.name for col in airport.columns}
+        assert "airport_id" in airport_col_names
+        assert "airport_name" in airport_col_names
+        assert "iata_code" in airport_col_names
+        assert "longitude" in airport_col_names
+        assert "latitude" in airport_col_names
+        assert "country_id" in airport_col_names

@@ -202,8 +202,8 @@ The implementation progresses from foundational infrastructure (project structur
     - Test invalid provider raises descriptive error in factory function
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 12.3_
 
-- [ ] 8. Create semantic layer YAML definition
-  - [ ] 8.1 Create `mcp/semantic_layer.yaml` with gold schema entities
+- [x] 8. Create semantic layer YAML definition
+  - [x] 8.1 Create `mcp/semantic_layer.yaml` with gold schema entities
     - Define `continent` entity with all columns from `gold.continent` table
     - Define `country` entity with all columns from `gold.country` table
     - Define `country_continent` bridge entity with all columns from `gold.country_continent` table
@@ -214,7 +214,7 @@ The implementation progresses from foundational infrastructure (project structur
     - Follow YAML schema format from design document
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7_
   
-  - [ ] `*` 8.2 Write integration test to validate semantic_layer.yaml
+  - [x] `*` 8.2 Write integration test to validate semantic_layer.yaml
     - Test loading semantic_layer.yaml succeeds
     - Test all entities parse correctly
     - Test all relationships validate (foreign key columns exist)
