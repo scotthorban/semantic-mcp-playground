@@ -28,7 +28,9 @@ services:
         condition: service_healthy
 
   dagster:
-    build: ./dagster
+    build:
+      context: .
+      dockerfile: ./dagster/Dockerfile
     container_name: dagster_container
     ports:
       - "3000:3000"
