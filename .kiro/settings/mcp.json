@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "semantic_layer_server": {
+      "url": "http://localhost:8000/sse",
+      "disabled": false,
+      "autoApprove": [
+        "get_schema",
+        "execute_sql"
+      ]
+    }
+  }
+}
