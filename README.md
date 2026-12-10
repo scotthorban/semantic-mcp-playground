@@ -8,10 +8,15 @@ semantic layers, and MCP servers fit together. The pipeline implements a medalli
 
 **Components:**
 - **Postgres database** with Flyway-managed schema migrations for all medallion layers (bronze, silver, gold)
+- **Dagster orchestration** (Python 3.14.6): Dagster-based service providing manual pipeline execution via
+  web UI. Coordinates data ingestion fetchers and dbt transformations with run history tracking and retry
+  capabilities
 - **data_ingestion** package (Python 3.14.6): Fetches airport, country, and continent reference data from
-  Wikidata via SPARQL and loads it into bronze tables
+  Wikidata via SPARQL and loads it into bronze tables. Executed via Dagster assets.
 - **dbt project** (Python 3.13): Transforms bronze data through silver layers (`slvr_l1`, `slvr_l2`) into
-  the gold dimensional model (continents, countries, airports, relationships)
+  the gold dimensional model (continents, countries, airports, relationships). Executed via Dagster-dbt
+  integration.
+- **dbt docs** (Python 3.13): Web interface for browsing dbt model documentation and lineage
 - **semantic_layer_server** (Python 3.14.6): FastMCP-based Model Context Protocol server that validates
   and executes SQL queries against the gold layer. MCP clients use their own LLM to generate SQL based on
   semantic layer context (supports any MCP client: Kiro, Claude Desktop, etc.)
@@ -21,11 +26,8 @@ See `AGENTS.md` for detailed architecture documentation and sub-project `README.
 ### 2. Local Run
 
 ```shell
-# Start the full pipeline (postgres, migrations, data ingestion, dbt)
+# Start all services (postgres, migrations, Dagster, dbt-docs, semantic layer server)
 docker compose up --build
-
-# Start with the semantic layer server
-docker compose up --build semantic_layer_server
 
 # Stop all services
 docker compose down
@@ -34,7 +36,27 @@ docker compose down
 docker compose down -v --remove-orphans
 ```
 
-### 3. Connecting an AI Assistant to the Semantic Layer Server
+After startup, access:
+- **Dagster UI**: http://localhost:3000 — trigger and monitor data pipelines
+- **dbt Docs**: http://localhost:8080 — browse data model documentation
+- **Semantic Layer Server**: http://localhost:8000 — MCP server for natural language queries
+
+### 3. Manual Pipeline Execution
+
+The data pipeline no longer runs automatically on startup. To populate the database:
+
+1. Open the Dagster UI at http://localhost:3000
+2. Navigate to "Assets" in the sidebar
+3. Click "Materialize all" to execute the full pipeline, or
+4. Select individual assets (fetchers or dbt models) and click "Materialize"
+
+The pipeline executes in dependency order:
+- `fetch_continents` → `fetch_countries` → `fetch_airports` (populate bronze layer)
+- dbt models (transform bronze → silver → gold layers)
+
+Run history, logs, and error details are visible in the Dagster UI.
+
+### 4. Connecting an AI Assistant to the Semantic Layer Server
 
 The semantic layer server runs as a stdio-based FastMCP server. To connect an AI assistant:
 

@@ -27,34 +27,38 @@ services:
       postgres:
         condition: service_healthy
 
-  data-ingestion:
-    build: ./data_ingestion
-    container_name: data_ingestion_container
-    command: [ "fetch-all" ]
+  dagster:
+    build: ./dagster
+    container_name: dagster_container
+    ports:
+      - "3000:3000"
     environment:
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_USER=data_ingestion_user
-      - DB_PASSWORD=data_ingestion_user
-      - DB_DATABASE=postgres
+      # Dagster Postgres storage settings
+      - DAGSTER_POSTGRES_HOST=postgres
+      - DAGSTER_POSTGRES_PORT=5432
+      - DAGSTER_POSTGRES_USER=dagster_user
+      - DAGSTER_POSTGRES_PASSWORD=dagster_user
+      - DAGSTER_POSTGRES_DB=postgres
+      # Data ingestion database settings (for asset execution)
+      - DATA_INGESTION_DB_HOST=postgres
+      - DATA_INGESTION_DB_PORT=5432
+      - DATA_INGESTION_DB_USER=data_ingestion_user
+      - DATA_INGESTION_DB_PASSWORD=data_ingestion_user
+      - DATA_INGESTION_DB_DATABASE=postgres
+      # dbt database settings (for asset execution)
+      - DBT_DB_HOST=postgres
+      - DBT_DB_PORT=5432
+      - DBT_DB_USER=dbt_user
+      - DBT_DB_PASSWORD=dbt_user
+      - DBT_DB_DATABASE=postgres
+      - DBT_PROJECT_DIR=/dbt
+      - DBT_PROFILES_DIR=/dbt
+      - DBT_TARGET=dev
+    volumes:
+      - ./dbt:/dbt:ro
+      - ./data_ingestion:/data_ingestion:ro
     depends_on:
       flyway-init:
-        condition: service_completed_successfully
-
-  dbt:
-    build: ./dbt
-    container_name: dbt_container
-    command: [ "build" ]
-    environment:
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_USER=dbt_user
-      - DB_PASSWORD=dbt_user
-      - DB_DATABASE=postgres
-    depends_on:
-      flyway-init:
-        condition: service_completed_successfully
-      data-ingestion:
         condition: service_completed_successfully
 
   dbt-docs:
@@ -71,7 +75,7 @@ services:
       - DB_PASSWORD=dbt_user
       - DB_DATABASE=postgres
     depends_on:
-      dbt:
+      flyway-init:
         condition: service_completed_successfully
 
   semantic_layer_server:
@@ -87,5 +91,5 @@ services:
       - DB_DATABASE=postgres
       - SEMANTIC_LAYER_PATH=semantic_layer.yaml
     depends_on:
-      dbt:
+      flyway-init:
         condition: service_completed_successfully

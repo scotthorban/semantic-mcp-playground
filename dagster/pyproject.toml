@@ -1,0 +1,99 @@
+[project]
+name = "dagster-orchestration"
+version = "0.1.0"
+description = "Dagster-based orchestration service for data ingestion and dbt transformations in the semantic-mcp-playground pipeline."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "common-py[utils, logger]",
+    "dagster>=1.9.9",
+    "dagster-webserver>=1.9.9",
+    "dagster-postgres>=0.25.9",
+    "dagster-dbt>=0.25.9",
+    "dbt-core>=1.9.0",
+    "dbt-postgres>=1.9.0",
+    "sqlalchemy>=2.0.36",
+    "psycopg[binary]>=3.2.3",
+    "pydantic>=2.9.2",
+    "pydantic-settings>=2.6.1",
+    "tenacity>=9.0.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dagster_orchestration"]
+
+[dependency-groups]
+dev = [
+    "taskipy>=1.12.2",
+    "pre-commit>=3.6.0",
+    "detect-secrets>=1.4.0",
+    "pytest>=8.0.0",
+    "pytest-cov>=4.1.0",
+    "typing-extensions>=4.10.0",
+    "anybadge>=1.14.0",
+    "ruff>=0.14.6",
+    "ty>=0.0.56",
+]
+
+[tool.uv.sources]
+common-py = { git = "https://github.com/scotthorban/common-py.git", rev = "v0.5.2" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "ALL"
+]
+ignore = [
+    "ANN002", # flake8-annotations: Missing type annotation for *args
+    "ANN003", # flake8-annotations: Missing type annotation for **kwargs
+    "COM812", # flake8 commas: Trailing comma missing (incompatible with ruff formatter)
+    "CPY", # Copyright notices
+    "D100", # pydocstyle: Missing docstring in public module
+    "D104", # pydocstyle: Missing docstring in public package
+]
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+    "D", # pydocstyle
+    "PLR2004", # pylint refactor: Magic value used in comparison
+    "PT019", # flake8 pytest: Fixture without value injected as parameter
+    "S101", # flake8 bandit: Use of assert detected (disabling allows asserts in tests)
+    "SLF001", # flake8 self: Private member accessed
+]
+
+[tool.ruff.lint.isort]
+case-sensitive = true
+combine-as-imports = true
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+docstring-code-format = true
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.taskipy.tasks]
+install-hooks = { cmd = "pre-commit install --hook-type pre-commit --hook-type commit-msg", help = "Install all pre-commit hooks" }
+
+detect-secrets-scan = { cmd = "detect-secrets scan --baseline .secrets.baseline.json", help = """Updates the .secrets.baseline.json file with any newly detected secrets""" }
+audit-secrets = { cmd = "detect-secrets audit .secrets.baseline.json", help = """Runs a command line tool to allow the user to manually flag detected secrets as false positives""" }
+
+unit = { cmd = "pytest -v tests/unit --show-capture=no --disable-pytest-warnings --junitxml=reports/unit-tests.xml", help = "Run unit tests" }
+coverage = { cmd = "pytest --cov src tests/unit --cov-config=.coveragerc --cov-report term-missing --cov-fail-under=80 --cov-report xml:reports/coverage.xml", help = "Run unit test coverage" }
+check-lint = { cmd = "ruff check; ruff check --output-file reports/ruff.json --output-format json", help = "Run ruff linter" }
+lint = { cmd = "ruff check --fix", help = "Run ruff linter and attempt to auto-fix issues" }
+check-format = { cmd = "ruff format --diff", help = "View ruff formatting diff" }
+format = { cmd = "ruff format", help = "Format code using ruff" }
+check-types = { cmd = "ty check; ty check --output-format gitlab > reports/ty.json" }
+badge = { cmd = "uv run generate-badges -o 'docs/img' -pv '>=3.14' -trp reports/unit-tests.xml -crp reports/coverage.xml -rrp reports/ruff.json -tyrp reports/ty.json -rb true", help = "Generate project badges for README.md" }
+
+tests = { cmd = "task unit && task coverage && task check-lint && task check-format && task check-types && task badge", help = "Run unit, coverage, check-lint, check-format and badge tasks in a single command" }

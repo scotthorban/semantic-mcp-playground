@@ -21,6 +21,10 @@ query results.
   via SPARQL) and loads it into the bronze layer. See `data_ingestion/AGENTS.md`.
 - `dbt/` — dbt project that reads the bronze layer and transforms it into the silver (`slvr_l1`,
   `slvr_l2`) and gold layers. See `dbt/AGENTS.md`.
+- `dagster/` — Dagster orchestration service that coordinates execution of data ingestion scripts
+  and dbt transformations. Provides a web UI for manual pipeline triggering, run history tracking,
+  and error diagnostics. Stores metadata in a dedicated `dagster` schema within the Postgres
+  database. See `dagster/AGENTS.md`.
 - `semantic_layer_server/` — FastMCP-based Model Context Protocol server that validates and executes
   SQL queries against the gold layer. MCP clients use their own LLM to generate SQL based on the
   semantic layer context provided by the server, then submit it for validation and execution. The
@@ -39,12 +43,12 @@ query results.
   `release.yaml` creates the `v<VERSION>` tag and GitHub release after the tests pass, unless that
   release already exists.
 - `.idea/` — JetBrains IDE project files. Not relevant to behavior; do not edit as part of feature work.
-- There is no top-level `pyproject.toml`; `data_ingestion`, `dbt`, and `semantic_layer_server` are
+- There is no top-level `pyproject.toml`; `data_ingestion`, `dbt`, `dagster`, and `semantic_layer_server` are
   separate Python sub-projects that each own their packaging/tooling config. Do not add shared
   root-level Python config.
 - CI runs the `data_ingestion` and `semantic_layer_server` test tasks and the version checks. There are no
-  lint, build, or deploy workflows outside those tasks, and none for `dbt`, so check those locally (see
-  `data_ingestion/AGENTS.md`, `semantic_layer_server/AGENTS.md`, and `dbt/AGENTS.md`).
+  lint, build, or deploy workflows outside those tasks, and none for `dbt` or `dagster`, so check those locally (see
+  `data_ingestion/AGENTS.md`, `semantic_layer_server/AGENTS.md`, `dbt/AGENTS.md`, and `dagster/AGENTS.md`).
 
 ## Service topology (docker-compose.yaml)
 
@@ -54,16 +58,22 @@ Startup order, enforced via `depends_on`:
    via `pg_isready`.
 2. `flyway-init` — runs once `postgres` is healthy. Applies every migration in `flyway/init/`
    against the `postgres` database using `flyway/init/flyway.toml`. Must complete successfully
-   before `data-ingestion`, `dbt`, and `` start.
-3. `data-ingestion` — built from `data_ingestion/Dockerfile`, runs `fetch-all` once
-   `flyway-init` has completed successfully. Connects to the `postgres` service using `DB_*`
-   env vars set in the compose file.
-4. `dbt` — built from `dbt/Dockerfile`, runs `dbt build` once both `flyway-init` and
-   `data-ingestion` have completed successfully, using the same `DB_*` env vars.
+   before `dagster`, `dbt-docs`, and `semantic_layer_server` start.
+3. `dagster` — built from `dagster/Dockerfile`, runs both webserver and daemon via `dagster dev`.
+   Exposes Dagster UI on port 3000. Orchestrates data ingestion fetchers and dbt models. Connects
+   to the `postgres` service using `DAGSTER_POSTGRES_*` env vars for metadata storage and `DB_*`
+   env vars for data fetcher/dbt execution.
+4. `dbt-docs` — built from `dbt/Dockerfile`, serves dbt documentation on port 8080. Runs
+   `dbt docs generate && dbt docs serve`. No longer depends on automatic dbt execution;
+   documentation generated on startup.
 5. `semantic_layer_server` — built from `semantic_layer_server/Dockerfile`, starts the FastMCP
    server once `flyway-init` has completed successfully. Runs as the `mcp_user` database role with
    read-only access to the gold schema. MCP clients use their own LLM to generate SQL based on the
    semantic layer context. Exposed on port `8000`.
+
+**Removed services**: `data-ingestion` and `dbt` services have been removed from automatic
+execution. Data ingestion and dbt transformations are now triggered manually via the Dagster UI
+at http://localhost:3000.
 
 When adding a new service that reads or writes the database, depend on `flyway-init` completing
 successfully, not just on `postgres` being healthy, otherwise it may race the schema migrations.
@@ -85,15 +95,18 @@ corresponding migrations under `flyway/init/` and keep consuming the same naming
 ## Cross-cutting conventions
 
 - **Database Roles and Permissions**: the database uses a least-privilege role-based access
-  control model with three service-specific roles, created by Flyway migration `V19`:
-    - `data_ingestion_user` — read-write access to `brnz` schema only. Used by the
-      `data-ingestion` service to load reference data from external sources into bronze tables.
+  control model with four service-specific roles, created by Flyway migrations `V19` and `V20`:
+    - `data_ingestion_user` — read-write access to `brnz` schema only. Used by the Dagster
+      service when executing data ingestion fetcher scripts to load reference data from external
+      sources into bronze tables.
     - `dbt_user` — read-only access to `brnz`, read-write access to `slvr_l1`, `slvr_l2`, and
-      `gold` schemas. Used by the `dbt` service to transform bronze data into silver/gold layers.
-      Includes `TRUNCATE` privilege required by dbt models using the `pre_hook='TRUNCATE TABLE'`
-      strategy.
-    - `mcp_user` — read-only access to `gold` schema (tables and views). Intended for future MCP
-      servers that expose the gold layer for semantic queries.
+      `gold` schemas. Used by the Dagster service when executing dbt models to transform bronze
+      data into silver/gold layers. Includes `TRUNCATE` privilege required by dbt models using the
+      `pre_hook='TRUNCATE TABLE'` strategy.
+    - `dagster_user` — read-write access to `dagster` schema only. Used by the Dagster service to
+      store run history, event logs, and metadata. Created by Flyway migration `V20`.
+    - `mcp_user` — read-only access to `gold` schema (tables and views). Used by the
+      `semantic_layer_server` to expose the gold layer for semantic queries.
   - Flyway continues running as the `postgres` superuser (required for schema DDL and migrations).
     Each service role has only the permissions it requires; a misconfigured query or bug cannot
     access data outside the service's intended scope. Default privileges ensure future tables
