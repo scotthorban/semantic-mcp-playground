@@ -9,7 +9,7 @@
     "file://data_ingestion/AGENTS.md",
     "file://dbt/AGENTS.md",
     "file://flyway/AGENTS.md",
-    "file:///AGENTS.md",
+    "file://semantic_layer_server/AGENTS.md",
     "skill://.kiro/skills/**/SKILL.md"
   ],
   "tools": [
