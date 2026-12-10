@@ -2,853 +2,1392 @@
 
 ## Overview
 
-This design integrates Dagster as the orchestration layer for the semantic-mcp-playground data pipeline. Dagster will
-replace the current automatic execution model (where `data-ingestion` and `dbt` services run once on
-`docker compose up`) with a manual, user-triggered workflow. The existing Python ingestion code and dbt models remain
-unchanged; Dagster wraps them as software-defined assets with explicit lineage tracking through the bronze → silver →
-gold medallion architecture.
+This design adds a Dagster-based orchestration service to the semantic-mcp-playground repository, replacing the current docker-compose dependency-based pipeline execution with a manual, UI-driven workflow. The orchestration service will coordinate data ingestion scripts and dbt transformations while maintaining the existing medallion architecture (bronze → silver → gold layers).
 
-The implementation adds a single `dagster` service to `docker-compose.yaml` and creates a new `dagster/` directory
-containing asset definitions, Dagster configuration, and a Dockerfile. No code changes are required in `data_ingestion/`
-or `dbt/`—both sub-projects are consumed as libraries. The Dagster web UI (port 3000) provides visibility into asset
-dependencies, execution logs, and materialization history, while preserving the project's local-first, Docker
-Compose-managed architecture.
+### Key Design Decisions
 
-## Key Design Decisions
-
-### 1. Single Dagster Container for Web UI + Daemon
-
-Dagster can run as separate `webserver` and `daemon` containers, but for local development simplicity we consolidate
-both into a single service using Dagster's `dagster dev` command (or equivalent production-ready startup that runs both
-processes). This keeps the Docker Compose stack lightweight and avoids the complexity of inter-service communication for
-a development environment.
-
-**Alternative considered**: Separate `dagster-webserver` and `dagster-daemon` services. Rejected because it adds
-operational overhead (health checks, networking, restart policies) without benefit at this project's scale.
-
-### 2. Assets Wrap Existing Code, Not Replace It
-
-The `data_ingestion` package and dbt models remain independently runnable (`uv run fetch-all`, `dbt build`). Dagster
-imports them as libraries and invokes them through thin asset wrappers. This preserves the existing code structure,
-allows future orchestrator migration if needed, and keeps Dagster-specific logic isolated to the `dagster/` directory.
-
-**Alternative considered**: Rewrite ingestion scripts as Dagster `@op`-based jobs. Rejected because it couples the
-pipeline logic to Dagster and duplicates code that already works.
-
-### 3. Asset-Per-Bronze-Table Granularity for Ingestion
-
-Each bronze table (`brnz.continent`, `brnz.country`, `brnz.airport`) gets its own Dagster asset wrapping the
-corresponding fetch script (`fetch_continents`, `fetch_countries`, `fetch_airports`). This allows users to refresh
-individual datasets without re-fetching all reference data, and provides per-table execution logs and failure isolation.
-
-**Alternative considered**: Single `bronze_all` asset that calls `fetch_all.py`. Rejected because it loses granularity
-and prevents selective refresh.
-
-### 4. dbt Models Auto-Discovered via `dagster-dbt` Integration
-
-Dagster's `dagster-dbt` library parses the dbt project's manifest and generates one asset per model, automatically
-inferring dependencies from dbt's DAG. This eliminates manual asset registration for the ~10+ existing models and future
-additions, and ensures Dagster's lineage always matches dbt's actual model dependencies.
-
-**Alternative considered**: Manually define one asset per dbt model. Rejected because it's brittle (easy to drift from
-dbt's real DAG) and requires maintenance whenever a model is added or dependencies change.
-
-### 5. Cross-Layer Dependencies via Asset Keys
-
-Data ingestion assets and dbt assets live in separate Python modules but declare dependencies using Dagster's `AssetKey`
-mechanism. For example, the `dbt_model_slvr_l1_continent` asset (auto-discovered from dbt) depends on the
-`bronze_continent` asset (manually defined for the fetch script). These cross-layer dependencies are explicit in the
-asset graph and enforced at materialization time.
-
-**Implementation**: The `dagster-dbt` integration automatically creates `AssetKey` references for dbt sources declared
-in `models/bronze/_sources.yml`. We ensure the ingestion asset keys match those source keys (e.g., both use
-`AssetKey(["bronze", "continent"])`), creating a unified lineage graph.
-
-### 6. No Schedules or Sensors by Default
-
-Assets are defined with no attached schedules or sensors. Materialization is entirely manual through the Dagster UI.
-This satisfies the requirement that nothing runs automatically on startup and allows users to control when data loads
-occur.
-
-**Future extension**: Users can add schedules or freshness sensors later by editing the Dagster repository definition,
-without changing asset code.
-
-### 7. Per-Service Database Roles Preserved
-
-Dagster does not connect to Postgres directly for orchestration metadata—it uses its own SQLite-backed storage for run
-history and asset metadata. When materializing an asset, Dagster invokes the underlying code (fetch script or dbt
-command), which connects using the existing role-based credentials:
-
-- Data ingestion assets: execute fetch scripts that connect as `data_ingestion_user`
-- dbt assets: execute `dbt run` commands that connect as `dbt_user`
-
-Dagster orchestrates; it does not read or write data itself. This preserves the least-privilege security model.
+1. **Manual execution model**: Replace automatic pipeline execution on `docker compose up` with manual triggering via Dagster UI, providing visibility and control
+2. **Postgres-backed metadata**: Store Dagster run history in a dedicated `dagster` schema within the existing Postgres instance for durability
+3. **Dagster-dbt integration**: Leverage Dagster's native dbt integration to automatically discover dbt models and respect their dependency graph
+4. **Service-role compatibility**: Maintain existing least-privilege database roles (`data_ingestion_user`, `dbt_user`, `dagster_user`)
+5. **Consistent sub-project structure**: Follow the established pattern from `data_ingestion/` and `semantic_layer_server/` for the new `dagster/` sub-project
+6. **Preserve dbt incremental models**: Support dbt's merge-based incremental strategy for efficient slvr_l2 entity updates
 
 ## Architecture
 
-### Component Overview
+### High-Level System Diagram
 
 ```mermaid
 graph TB
-    subgraph "Docker Compose Stack"
-        P[Postgres<br/>postgres:5432]
-        F[Flyway Init<br/>one-shot migration]
-        D[Dagster<br/>localhost:3000<br/>webserver + daemon]
-        S[Semantic Layer Server<br/>localhost:8000]
+    User[User]
+    DagsterUI[Dagster Web UI :3000]
+    DbtDocs[dbt Docs :8080]
+    MCP[MCP Server :8000]
+    
+    User -->|Trigger Pipeline| DagsterUI
+    User -->|Browse Docs| DbtDocs
+    User -->|Query Data| MCP
+    
+    subgraph "Dagster Orchestration"
+        DagsterUI --> DagsterWebServer[Dagster Webserver]
+        DagsterWebServer --> DagsterCode[Dagster Code Location]
+        DagsterCode --> Assets[Asset Definitions]
     end
-
-    subgraph "Dagster Assets"
-        BC[bronze_continent]
-        BCo[bronze_country]
-        BA[bronze_airport]
-        S1C[slvr_l1_continent]
-        S1Co[slvr_l1_country]
-        S1A[slvr_l1_airport]
-        S2C[slvr_l2_continent]
-        S2Co[slvr_l2_country]
-        S2A[slvr_l2_airport]
-        S2CC[slvr_l2_country_continent]
-        S2CNM[slvr_l2_continent_name_mapping]
-        GC[gold assets...]
+    
+    subgraph "Data Pipeline Assets"
+        Assets --> FetchContinents[fetch_continents]
+        Assets --> FetchCountries[fetch_countries]
+        Assets --> FetchAirports[fetch_airports]
+        Assets --> DbtModels[dbt Models]
+        
+        FetchContinents --> FetchCountries
+        FetchCountries --> FetchAirports
+        FetchAirports --> DbtModels
     end
-
-    F -->|creates schemas| P
-    D -->|depends on| F
-    S -->|depends on| F
-    BC -->|fetch_continents| P
-    BCo -->|fetch_countries| P
-    BA -->|fetch_airports| P
-    BC --> S1C
-    BCo --> S1Co
-    BA --> S1A
-    S1C --> S2C
-    S1Co --> S2Co
-    S1A --> S2A
-    S2C --> S2CNM
-    S2CNM --> S2CC
-    S2Co --> S2CC
-    S2C --> GC
-    S2Co --> GC
-    S2A --> GC
-    S2CC --> GC
+    
+    subgraph "Database Layers"
+        FetchContinents -.->|Writes| Bronze[(Bronze Schema)]
+        FetchCountries -.->|Writes| Bronze
+        FetchAirports -.->|Writes| Bronze
+        DbtModels -->|Reads| Bronze
+        DbtModels -->|Writes| Silver[(Silver Schemas)]
+        DbtModels -->|Writes| Gold[(Gold Schema)]
+    end
+    
+    subgraph "Postgres Database"
+        Bronze
+        Silver
+        Gold
+        DagsterSchema[(Dagster Schema)]
+        DagsterCode -.->|Metadata| DagsterSchema
+    end
+    
+    MCP -->|Reads| Gold
+    DbtDocs -.->|Documents| DbtModels
 ```
 
-### Directory Structure
+### Service Topology
 
-```
-dagster/
-├── Dockerfile                    # Multi-stage build, non-root user
-├── AGENTS.md                     # Developer documentation for Dagster project
-├── pyproject.toml                # Python 3.14, uv-managed, dagster + dagster-dbt deps
-├── uv.lock                       # Locked dependencies
-├── dagster_project/
-│   ├── __init__.py               # Dagster Definitions export
-│   ├── assets/
-│   │   ├── __init__.py           # Asset group exports
-│   │   ├── bronze_assets.py      # Data ingestion asset wrappers
-│   │   └── dbt_assets.py         # dbt integration, auto-discovered models
-│   ├── resources/
-│   │   └── __init__.py           # Database connection resources (if needed)
-│   └── constants.py              # Shared config (DB env vars, paths, asset key patterns)
-└── workspace.yaml                # Dagster workspace configuration
-```
+The docker-compose stack will have this startup sequence:
 
-### Docker Compose Changes
+1. **postgres** — starts immediately, healthcheck via `pg_isready`
+2. **flyway-init** — runs after postgres is healthy, applies all migrations including new `dagster` schema
+3. **dagster** — starts after flyway-init completes, runs webserver + daemon
+4. **dbt-docs** — starts after flyway-init completes, serves dbt documentation
+5. **semantic_layer_server** — starts after flyway-init completes (unchanged from current)
 
-**Remove**:
+**Removed services**:
+- `data-ingestion` service removed (fetchers now triggered via Dagster)
+- `dbt` service removed (dbt models now triggered via Dagster)
 
-- `data-ingestion` service (one-shot execution model no longer needed)
-- `dbt` service (one-shot execution model no longer needed)
-- `dbt-docs` service (documentation server becomes optional; can be re-added later as a manual service if desired)
+### Dagster Architecture
 
-**Keep**:
+The Dagster service uses a **single-container deployment** with both webserver and daemon running via `dagster dev`:
 
-- `postgres`, `flyway-init`, `semantic_layer_server` (unchanged)
-
-**Add**:
-
-```yaml
-dagster:
-  build: ./dagster
-  container_name: dagster_container
-  ports:
-    - "3000:3000"
-  environment:
-    - DAGSTER_HOME=/opt/dagster/dagster_home
-    - DB_HOST=postgres
-    - DB_PORT=5432
-    - DB_DATABASE=postgres
-    # DB_USER and DB_PASSWORD are NOT set here; each asset uses its specific role
-    - DATA_INGESTION_USER=data_ingestion_user
-    - DATA_INGESTION_PASSWORD=data_ingestion_user
-    - DBT_USER=dbt_user
-    - DBT_PASSWORD=dbt_user
-  volumes:
-    - ./data_ingestion:/workspace/data_ingestion:ro  # Mount for library import
-    - ./dbt:/workspace/dbt:ro                        # Mount for dbt project access
-  depends_on:
-    flyway-init:
-      condition: service_completed_successfully
-```
-
-**Rationale for volume mounts**: Dagster needs access to the `data_ingestion` package (to import and call fetch
-functions) and the `dbt/` project directory (for `dagster-dbt` to parse `dbt_project.yml` and `manifest.json`). Mounting
-read-only prevents accidental modification.
-
-## Data Flow
-
-### Manual Execution Workflow
-
-1. **Startup**: User runs `docker compose up --build`
-    - Postgres starts and becomes healthy
-    - Flyway runs migrations, creates schemas and tables, exits successfully
-    - Dagster starts webserver + daemon, loads asset definitions, serves UI on port 3000
-    - Semantic layer server starts (depends on Flyway, not on data presence)
-    - **No data is loaded yet**
-
-2. **Asset Materialization**: User opens `http://localhost:3000`, views asset graph
-    - **Option A**: Click "Materialize all" to run full pipeline (bronze → silver → gold)
-    - **Option B**: Select specific assets (e.g., `bronze_continent` + downstream) and materialize subset
-    - Dagster resolves dependencies, materializes in topological order
-    - Each asset execution is logged; success/failure recorded
-
-3. **Incremental Refresh**: User wants to update airport data only
-    - Click `bronze_airport`, then "Materialize selected"
-    - Dagster re-runs `fetch_airports`, truncates and reloads `brnz.airport`
-    - User then materializes downstream dbt models (`slvr_l1_airport`, `slvr_l2_airport`, gold assets) manually or in
-      bulk
-
-### Asset Dependency Graph
-
-```
-bronze_continent ──→ slvr_l1_continent ──→ slvr_l2_continent ──┐
-                                                                 ├──→ slvr_l2_continent_name_mapping
-bronze_country ────→ slvr_l1_country ────→ slvr_l2_country ────┐│
-                                                                 │├──→ slvr_l2_country_continent ──→ gold assets
-bronze_airport ────→ slvr_l1_airport ────→ slvr_l2_airport ────┘│
-                                                                  │
-                                                                  └──→ gold assets
-```
-
-**Key invariants**:
-
-- Bronze assets have no upstream dependencies (they fetch from external sources)
-- `slvr_l1` assets depend on their corresponding bronze asset only
-- `slvr_l2` assets depend on their corresponding `slvr_l1` asset, with additional cross-entity dependencies (e.g.,
-  `slvr_l2_country_continent` depends on both `slvr_l2_country` and `slvr_l2_continent_name_mapping`)
-- Gold assets depend on `slvr_l2` assets (exact dependencies TBD as gold models are added)
+- **Dagster Webserver**: Serves the UI on port 3000
+- **Dagster Daemon**: Executes runs, manages sensors/schedules (sensors/schedules not used in MVP)
+- **Code Location**: Python package defining assets, jobs, and resources
+- **Storage**: Postgres-backed run storage, event log storage, and schedule storage
 
 ## Components and Interfaces
 
-### Dagster Service
+### 1. Dagster Sub-Project (`dagster/`)
 
-- **Type**: Docker container running Dagster webserver + daemon
-- **Image**: Built from `dagster/Dockerfile`
-- **Exposed ports**: 3000 (web UI + GraphQL API)
-- **Dependencies**: Flyway Init (must complete successfully before start)
-- **Responsibilities**:
-    - Serve web UI for asset visualization and materialization
-    - Execute user-triggered asset materializations
-    - Track execution history and lineage
-    - Stream logs from underlying processes (fetch scripts, dbt commands)
+New Python sub-project following established repository conventions:
 
-### Bronze Assets Module (`dagster_project/assets/bronze_assets.py`)
-
-- **Type**: Python module defining Dagster assets
-- **Responsibilities**:
-    - Wrap each data ingestion fetch script as a Dagster asset
-    - Provide asset metadata (key, group, compute kind)
-    - Log execution start/completion
-- **Interface**: Each asset is a Python function decorated with `@asset`, invoked by Dagster with an
-  `AssetExecutionContext`
-
-### dbt Assets Module (`dagster_project/assets/dbt_assets.py`)
-
-- **Type**: Python module integrating `dagster-dbt`
-- **Responsibilities**:
-    - Discover dbt models from manifest
-    - Generate Dagster assets for each dbt model
-    - Execute `dbt build` for selected models
-    - Stream dbt CLI output to Dagster logs
-- **Interface**: `@dbt_assets` decorator function that yields dbt CLI events
-
-### Data Ingestion Package (External)
-
-- **Type**: Python package (`data_ingestion/`)
-- **Interface exposed to Dagster**:
-    - `fetch_continents.main() -> None`: Fetches and loads continent data
-    - `fetch_countries.main() -> None`: Fetches and loads country data
-    - `fetch_airports.main() -> None`: Fetches and loads airport data
-- **Configuration**: Reads `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` from environment
-
-### dbt Project (External)
-
-- **Type**: dbt project (`dbt/`)
-- **Interface exposed to Dagster**:
-    - `dbt_project.yml`: Project metadata
-    - `manifest.json`: Generated by `dbt parse`, contains full model DAG
-    - `profiles.yml`: Database connection configuration (reads env vars)
-- **Invocation**: Dagster calls `dbt build` via `DbtCliResource`
-
-### Postgres Database (External)
-
-- **Type**: Postgres 16 container
-- **Interface**:
-    - Standard Postgres connection (host:port, user, password, database)
-    - Schemas: `brnz`, `slvr_l1`, `slvr_l2`, `gold`
-    - Roles: `data_ingestion_user`, `dbt_user`, `mcp_user`
-- **Used by**: Data ingestion scripts (via `data_ingestion` package), dbt models (via dbt CLI)
-
-## Data Models
-
-### Dagster Asset Model
-
-**Asset**:
-
-- `key`: `AssetKey` (e.g., `AssetKey(["bronze", "continent"])`)
-    - Hierarchical identifier, corresponds to database schema + table/model name
-- `group_name`: `str` (e.g., `"bronze"`, `"slvr_l1"`, `"slvr_l2"`, `"gold"`)
-    - Logical grouping for UI organization
-- `compute_kind`: `str` (e.g., `"python"`, `"dbt"`)
-    - Execution method tag
-- `deps`: `Set[AssetKey]`
-    - Upstream dependencies, enforced at materialization time
-- `metadata`: `Dict[str, Any]`
-    - Optional metadata (e.g., row counts, freshness timestamps)
-
-**Run**:
-
-- `run_id`: `str` (UUID)
-- `status`: `enum` (`NOT_STARTED`, `STARTED`, `SUCCESS`, `FAILURE`)
-- `start_time`: `datetime`
-- `end_time`: `datetime | None`
-- `logs`: `List[str]` (captured stdout/stderr from executed code)
-- `error`: `str | None` (exception trace if status is FAILURE)
-
-**Materialization Event**:
-
-- `asset_key`: `AssetKey`
-- `run_id`: `str` (foreign key to Run)
-- `timestamp`: `datetime`
-- `metadata`: `Dict[str, Any]` (e.g., `{"rows_loaded": 42}`)
-
-### Database Schema (Existing, Not Modified)
-
-Dagster does not modify the application database schema. For reference, the existing schema (created by Flyway,
-populated by data ingestion and dbt):
-
-**Bronze Layer** (`brnz` schema):
-
-- Tables: `continent`, `country`, `airport`
-- Columns: `record_id BIGINT PRIMARY KEY`, `payload JSONB`, `data_source TEXT`, `inserted_at TIMESTAMPTZ`
-
-**Silver Layer L1** (`slvr_l1` schema):
-
-- Tables: `continent`, `country`, `airport`
-- Columns: entity-specific typed columns (e.g., `continent_id BIGINT PRIMARY KEY`, `continent_name TEXT`, ...)
-
-**Silver Layer L2** (`slvr_l2` schema):
-
-- Tables: `continent`, `country`, `airport`, `country_continent`, `continent_name_mapping`
-- Columns: deduplicated entity tables and bridge tables
-
-**Gold Layer** (`gold` schema):
-
-- Tables/views: TBD (future work)
-
-Dagster assets materialize data into these tables but do not define their schema.
-
-## Component Details
-
-### Bronze Assets (`dagster_project/assets/bronze_assets.py`)
-
-Each fetch script becomes a Dagster `@asset`:
-
-```python
-from dagster import asset, AssetExecutionContext
-from data_ingestion.fetchers import fetch_continents, fetch_countries, fetch_airports
-
-
-@asset(
-    key=AssetKey(["bronze", "continent"]),
-    compute_kind="python",
-    group_name="bronze",
-)
-def bronze_continent(context: AssetExecutionContext) -> None:
-    """Fetch continent reference data from Wikidata and load into brnz.continent."""
-    context.log.info("Starting continent fetch...")
-    fetch_continents.main()
-    context.log.info("Continent fetch complete.")
-
-
-@asset(
-    key=AssetKey(["bronze", "country"]),
-    compute_kind="python",
-    group_name="bronze",
-)
-def bronze_country(context: AssetExecutionContext) -> None:
-    """Fetch country reference data from Wikidata and load into brnz.country."""
-    context.log.info("Starting country fetch...")
-    fetch_countries.main()
-    context.log.info("Country fetch complete.")
-
-
-@asset(
-    key=AssetKey(["bronze", "airport"]),
-    compute_kind="python",
-    group_name="bronze",
-)
-def bronze_airport(context: AssetExecutionContext) -> None:
-    """Fetch airport reference data from Wikidata and load into brnz.airport."""
-    context.log.info("Starting airport fetch...")
-    fetch_airports.main()
-    context.log.info("Airport fetch complete.")
+**Directory structure**:
+```
+dagster/
+├── .python-version              # Python 3.14.6
+├── pyproject.toml               # uv project config
+├── Dockerfile                   # Multi-stage build
+├── AGENTS.md                    # AI assistant instructions
+├── README.md                    # Human documentation
+├── .coveragerc                  # pytest-cov config
+├── .pre-commit-config.yaml      # Pre-commit hooks
+├── .secrets.baseline.json       # detect-secrets baseline
+├── docs/
+│   └── img/                     # Generated badges
+├── reports/                     # Test/coverage/lint reports
+├── src/
+│   └── dagster_orchestration/
+│       ├── __init__.py
+│       ├── config.py            # DbSettings, DagsterSettings
+│       ├── resources.py         # Dagster resources (db engine)
+│       ├── assets/
+│       │   ├── __init__.py
+│       │   ├── data_ingestion.py  # Data fetcher assets
+│       │   └── dbt.py           # dbt model assets
+│       ├── jobs.py              # Job definitions
+│       └── definitions.py       # Dagster Definitions object
+└── tests/
+    └── unit/                    # Unit tests
 ```
 
-**Design notes**:
+**Dependencies** (`pyproject.toml`):
+- Core: `dagster`, `dagster-webserver`, `dagster-postgres`, `dagster-dbt`
+- Database: `sqlalchemy>=2.0.36`, `psycopg[binary]>=3.2.3`
+- Config: `pydantic>=2.9.2`, `pydantic-settings>=2.6.1`
+- Utils: `common-py[utils, logger]`, `tenacity>=9.0.0`
+- Dev tools: `ruff>=0.14.6`, `ty>=0.0.56`, `taskipy>=1.12.2`, `pytest>=8.0.0`, `pytest-cov>=4.1.0`, `pre-commit>=3.6.0`, `detect-secrets>=1.4.0`, `anybadge>=1.14.0`
 
-- Each asset calls the existing `main()` function from the corresponding fetcher module
-- `AssetKey` format matches dbt source names (see next section)
-- `group_name="bronze"` organizes assets in the UI
-- `compute_kind="python"` tags the execution method (shown in UI)
-- Database connection config is read from environment variables by the `data_ingestion` package (no Dagster-specific
-  resource needed)
+**Dockerfile**:
+```dockerfile
+FROM ghcr.io/astral-sh/uv:python3.14-bookworm-slim AS builder
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev
+COPY . .
 
-### dbt Assets (`dagster_project/assets/dbt_assets.py`)
+FROM ghcr.io/astral-sh/uv:python3.14-bookworm-slim
+WORKDIR /app
+RUN groupadd -r app && useradd -r -g app app
+COPY --from=builder --chown=app:app /app/.venv /app/.venv
+COPY --chown=app:app . .
+USER app
+ENV PATH="/app/.venv/bin:$PATH"
+ENV DAGSTER_HOME="/app"
+EXPOSE 3000
+CMD ["dagster", "dev", "-h", "0.0.0.0", "-p", "3000"]
+```
+
+**Key design choices**:
+- Multi-stage build for minimal runtime image
+- Non-root `app` user for security
+- `dagster dev` command runs both webserver and daemon in single container (suitable for development/local deployment)
+- `DAGSTER_HOME` set to `/app` for workspace configuration
+- Port 3000 exposed for web UI
+
+### 2. Dagster Configuration Module (`config.py`)
+
+**Validates: Requirements 1.7, 2.1, 2.5**
+
+Pydantic settings classes for environment-driven configuration:
 
 ```python
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class DbSettings(BaseSettings):
+    """Database connection settings."""
+    model_config = SettingsConfigDict(env_prefix="DB_")
+    
+    host: str = "postgres"
+    port: int = 5432
+    user: str = "dagster_user"
+    password: str = "dagster_user"
+    database: str = "postgres"
+    
+    def connection_string(self) -> str:
+        """Build PostgreSQL connection string."""
+        return f"postgresql://{self.user}:{self.password}@{self.host}:{self.port}/{self.database}"
+
+class DagsterSettings(BaseSettings):
+    """Dagster-specific settings."""
+    model_config = SettingsConfigDict(env_prefix="DAGSTER_")
+    
+    # Postgres storage for run history
+    postgres_db: str = Field(default="postgres", validation_alias="DAGSTER_POSTGRES_DB")
+    postgres_user: str = Field(default="dagster_user", validation_alias="DAGSTER_POSTGRES_USER")
+    postgres_password: str = Field(default="dagster_user", validation_alias="DAGSTER_POSTGRES_PASSWORD")
+    postgres_host: str = Field(default="postgres", validation_alias="DAGSTER_POSTGRES_HOST")
+    postgres_port: int = Field(default=5432, validation_alias="DAGSTER_POSTGRES_PORT")
+
+class DataIngestionSettings(BaseSettings):
+    """Settings for data ingestion fetcher execution."""
+    model_config = SettingsConfigDict(env_prefix="DATA_INGESTION_")
+    
+    db_host: str = "postgres"
+    db_port: int = 5432
+    db_user: str = "data_ingestion_user"
+    db_password: str = "data_ingestion_user"
+    db_database: str = "postgres"
+
+class DbtSettings(BaseSettings):
+    """Settings for dbt execution."""
+    model_config = SettingsConfigDict(env_prefix="DBT_")
+    
+    project_dir: str = "/dbt"  # Mounted volume in container
+    profiles_dir: str = "/dbt"
+    target: str = "dev"
+    db_host: str = "postgres"
+    db_port: int = 5432
+    db_user: str = "dbt_user"
+    db_password: str = "dbt_user"
+    db_database: str = "postgres"
+```
+
+**Key design choices**:
+- Separate settings classes for each concern (database, Dagster, data ingestion, dbt)
+- Environment variable prefixes match existing services (`DB_`, `DAGSTER_`, etc.)
+- Connection string builder methods for SQLAlchemy and Dagster storage
+- Default values match existing docker-compose conventions
+
+### 3. Dagster Resources Module (`resources.py`)
+
+**Validates: Requirements 1.7, 2.5**
+
+Dagster resources for shared database connections:
+
+```python
+from dagster import ConfigurableResource
+from sqlalchemy import create_engine, Engine
+from sqlalchemy.pool import NullPool
+from .config import DbSettings
+
+class DatabaseResource(ConfigurableResource):
+    """SQLAlchemy database engine resource."""
+    host: str
+    port: int
+    user: str
+    password: str
+    database: str
+    
+    def create_engine(self) -> Engine:
+        """Create SQLAlchemy engine with connection pooling."""
+        connection_string = f"postgresql://{self.user}:{self.password}@{self.host}:{self.port}/{self.database}"
+        return create_engine(
+            connection_string,
+            pool_size=5,
+            max_overflow=10,
+            pool_pre_ping=True,
+            pool_recycle=3600,
+        )
+```
+
+**Key design choices**:
+- `ConfigurableResource` allows Dagster to manage resource lifecycle
+- Connection pooling matches `semantic_layer_server` pattern
+- Separate engine instances for different database roles (data_ingestion_user, dbt_user)
+
+### 4. Data Ingestion Assets (`assets/data_ingestion.py`)
+
+**Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7**
+
+Dagster assets wrapping the existing data_ingestion fetcher scripts:
+
+```python
+from dagster import asset, AssetExecutionContext, Output
+from dagster_orchestration.resources import DatabaseResource
+import subprocess
+import sys
 from pathlib import Path
+
+@asset(
+    name="fetch_continents",
+    description="Fetch continent reference data from Wikidata into brnz.continent_raw",
+    group_name="data_ingestion",
+    compute_kind="python",
+)
+def fetch_continents_asset(context: AssetExecutionContext) -> Output[None]:
+    """Execute the fetch_continents script from data_ingestion package."""
+    context.log.info("Starting continent data fetch from Wikidata")
+    
+    # Set environment variables for data_ingestion_user role
+    env = {
+        "DB_HOST": context.resources.data_ingestion_db.host,
+        "DB_PORT": str(context.resources.data_ingestion_db.port),
+        "DB_USER": context.resources.data_ingestion_db.user,
+        "DB_PASSWORD": context.resources.data_ingestion_db.password,
+        "DB_DATABASE": context.resources.data_ingestion_db.database,
+    }
+    
+    # Execute data_ingestion console script
+    result = subprocess.run(
+        [sys.executable, "-m", "data_ingestion.fetchers.fetch_continents"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    
+    if result.returncode != 0:
+        context.log.error(f"Continent fetch failed: {result.stderr}")
+        raise RuntimeError(f"fetch_continents failed with exit code {result.returncode}")
+    
+    context.log.info(f"Continent fetch completed: {result.stdout}")
+    return Output(None)
+
+@asset(
+    name="fetch_countries",
+    description="Fetch country reference data from Wikidata into brnz.country_raw",
+    group_name="data_ingestion",
+    compute_kind="python",
+    deps=["fetch_continents"],  # Sequential dependency
+)
+def fetch_countries_asset(context: AssetExecutionContext) -> Output[None]:
+    """Execute the fetch_countries script from data_ingestion package."""
+    # Similar implementation to fetch_continents_asset
+    ...
+
+@asset(
+    name="fetch_airports",
+    description="Fetch airport reference data from Wikidata into brnz.airport_raw",
+    group_name="data_ingestion",
+    compute_kind="python",
+    deps=["fetch_countries"],  # Sequential dependency
+)
+def fetch_airports_asset(context: AssetExecutionContext) -> Output[None]:
+    """Execute the fetch_airports script from data_ingestion package."""
+    # Similar implementation to fetch_continents_asset
+    ...
+```
+
+**Key design choices**:
+- Each asset wraps one data_ingestion fetcher script
+- Sequential dependencies via `deps` parameter (continents → countries → airports)
+- Subprocess execution with environment variable injection for database role
+- Detailed logging captured from subprocess stdout/stderr
+- Error handling raises `RuntimeError` to mark asset as failed
+- `group_name="data_ingestion"` for UI organization
+
+**Alternative approach considered**: Import data_ingestion functions directly instead of subprocess. Rejected because:
+- Subprocess isolation better matches current docker-compose behavior
+- Environment variable injection is cleaner than modifying sys.path
+- Easier to add resource limits/timeouts in the future
+
+### 5. dbt Assets (`assets/dbt.py`)
+
+**Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8**
+
+Dagster-dbt integration using `dagster-dbt` package:
+
+```python
 from dagster import AssetExecutionContext
 from dagster_dbt import DbtCliResource, dbt_assets, DbtProject
+from pathlib import Path
 
-# Point to the mounted dbt project directory
-DBT_PROJECT_DIR = Path("/workspace/dbt")
-DBT_PROFILES_DIR = DBT_PROJECT_DIR
-
+# Load dbt project
 dbt_project = DbtProject(
-    project_dir=DBT_PROJECT_DIR,
-    packaged_project_dir=DBT_PROJECT_DIR,
+    project_dir=Path("/dbt"),  # Mounted from ../dbt/ in docker-compose
+    target="dev",
 )
 
+# Parse dbt manifest to discover models
+dbt_project.prepare_if_dev()
 
-# Load dbt models as Dagster assets
 @dbt_assets(
     manifest=dbt_project.manifest_path,
-    project=dbt_project,
+    name="dbt_models",
+    group_name="dbt",
 )
-def dbt_semantic_mcp_playground_assets(context: AssetExecutionContext, dbt: DbtCliResource):
-    """All dbt models from the semantic_mcp_playground project, auto-discovered."""
+def dbt_project_assets(context: AssetExecutionContext, dbt: DbtCliResource):
+    """
+    Execute dbt models, respecting dependency graph and incremental strategies.
+    
+    This asset represents all dbt models discovered from the dbt project manifest.
+    Dagster automatically:
+    - Discovers model dependencies via ref() and source()
+    - Creates one Dagster asset per dbt model
+    - Respects incremental materialization strategies
+    - Preserves dbt's merge-based updates for slvr_l2 entities
+    """
     yield from dbt.cli(["build"], context=context).stream()
 ```
 
-**Design notes**:
+**Key design choices**:
+- `dagster-dbt` integration automatically discovers models from `dbt/` manifest
+- `dbt.cli(["build"])` executes models in dependency order
+- Dagster creates one asset per dbt model with correct upstream dependencies
+- Incremental models (both TRUNCATE and merge strategies) work without modification
+- `group_name="dbt"` for UI organization
+- Asset dependencies on data fetchers configured via `dagster.Definitions`
 
-- `dagster-dbt` parses `dbt_project.yml` and generates one asset per model automatically
-- Asset keys are derived from dbt's model names (e.g., `dbt_model_slvr_l1_continent`)
-- Dependencies between dbt models are inferred from dbt's DAG (via `ref()` calls)
-- `dbt.cli(["build"])` runs `dbt build` for the selected models
-- The dbt project connects to Postgres using `profiles.yml`, which reads `DB_USER=dbt_user` from the environment
+**Incremental model support**:
+- **slvr_l1 models** (TRUNCATE strategy): Dagster calls `dbt build`, which truncates and reloads
+- **slvr_l2 entity models** (merge strategy): Dagster calls `dbt build`, which performs SQL MERGE (INSERT new, UPDATE changed, preserve unchanged)
+- **slvr_l2 bridge tables** (TRUNCATE strategy): Dagster calls `dbt build`, which truncates and reloads
+- Dagster never calls `dbt build --full-refresh` (would violate Flyway ownership boundary)
 
-**Cross-layer dependency linkage**: The `dagster-dbt` integration automatically recognizes dbt sources declared in
-`models/bronze/_sources.yml`. When a dbt model references `{{ source('brnz', 'continent') }}`, Dagster creates a
-dependency on `AssetKey(["bronze", "continent"])`, which matches the key of the `bronze_continent` asset defined above.
-This bridges the gap between manually-defined ingestion assets and auto-discovered dbt assets.
+### 6. Job Definitions (`jobs.py`)
 
-### Dagster Repository Definition (`dagster_project/__init__.py`)
+**Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5**
+
+Dagster job for full pipeline execution:
 
 ```python
-from dagster import Definitions
-from dagster_dbt import DbtCliResource
-from .assets.bronze_assets import bronze_continent, bronze_country, bronze_airport
-from .assets.dbt_assets import dbt_semantic_mcp_playground_assets, dbt_project
+from dagster import define_asset_job, AssetSelection
 
+# Job for full pipeline: all data fetchers + all dbt models
+full_pipeline = define_asset_job(
+    name="full_pipeline",
+    description="Execute complete data pipeline: fetch data from Wikidata, then run dbt transformations",
+    selection=AssetSelection.all(),
+)
+
+# Job for data ingestion only
+data_ingestion_only = define_asset_job(
+    name="data_ingestion_only",
+    description="Execute data fetchers only (continents, countries, airports)",
+    selection=AssetSelection.groups("data_ingestion"),
+)
+
+# Job for dbt only
+dbt_only = define_asset_job(
+    name="dbt_only",
+    description="Execute dbt models only (assumes bronze data already loaded)",
+    selection=AssetSelection.groups("dbt"),
+)
+```
+
+**Key design choices**:
+- `full_pipeline` job materializes all assets in dependency order
+- Asset-based job definition (not op-based) for better UI visualization
+- Separate jobs for partial pipeline execution (data ingestion only, dbt only)
+- Job names visible in Dagster UI for manual triggering
+
+### 7. Definitions Module (`definitions.py`)
+
+**Validates: Requirements 1.4, 1.5, 1.6, 2.1, 2.5, 3.7, 4.7**
+
+Dagster Definitions object wiring together assets, jobs, and resources:
+
+```python
+from dagster import Definitions, load_assets_from_modules
+from dagster_dbt import DbtCliResource
+from dagster_orchestration import assets
+from dagster_orchestration.config import DbSettings, DagsterSettings, DataIngestionSettings, DbtSettings
+from dagster_orchestration.resources import DatabaseResource
+from dagster_orchestration.jobs import full_pipeline, data_ingestion_only, dbt_only
+
+# Load settings from environment
+db_settings = DbSettings()
+dagster_settings = DagsterSettings()
+data_ingestion_settings = DataIngestionSettings()
+dbt_settings = DbtSettings()
+
+# Define resources
+data_ingestion_db_resource = DatabaseResource(
+    host=data_ingestion_settings.db_host,
+    port=data_ingestion_settings.db_port,
+    user=data_ingestion_settings.db_user,
+    password=data_ingestion_settings.db_password,
+    database=data_ingestion_settings.db_database,
+)
+
+dbt_resource = DbtCliResource(
+    project_dir=dbt_settings.project_dir,
+    profiles_dir=dbt_settings.profiles_dir,
+    target=dbt_settings.target,
+)
+
+# Load all assets
+all_assets = load_assets_from_modules([assets])
+
+# Create Definitions object
 defs = Definitions(
-    assets=[
-        bronze_continent,
-        bronze_country,
-        bronze_airport,
-        dbt_semantic_mcp_playground_assets,
-    ],
+    assets=all_assets,
+    jobs=[full_pipeline, data_ingestion_only, dbt_only],
     resources={
-        "dbt": DbtCliResource(project_dir=dbt_project.project_dir),
+        "data_ingestion_db": data_ingestion_db_resource,
+        "dbt": dbt_resource,
     },
 )
 ```
 
-**Design notes**:
+**Key design choices**:
+- Central registry of all assets, jobs, and resources
+- Environment-driven configuration via settings classes
+- Separate database resources for different roles
+- dbt resource configured with mounted volume paths
 
-- All assets are registered in a single `Definitions` object
-- No schedules or sensors are included (manual execution only)
-- `DbtCliResource` is configured with the dbt project path for `dbt.cli()` invocations
+## Data Models
 
-### Dockerfile (`dagster/Dockerfile`)
+### Dagster Metadata Models
 
-```dockerfile
-# Multi-stage build: builder resolves dependencies, runtime runs Dagster
-FROM python:3.14-slim AS builder
+Dagster automatically creates and manages these tables in the `dagster` schema:
 
-# Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+**Run Model**:
+- `run_id` (UUID, primary key) — unique identifier for each pipeline run
+- `job_name` (VARCHAR) — name of the job executed (e.g., "full_pipeline")
+- `status` (VARCHAR) — run status: "STARTED", "SUCCESS", "FAILURE", "CANCELED"
+- `start_time` (TIMESTAMP) — when the run started
+- `end_time` (TIMESTAMP) — when the run completed (nullable)
+- `run_config` (JSONB) — configuration overrides for the run
 
-WORKDIR /build
-COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev
+**Event Log Model**:
+- `id` (BIGINT, primary key) — sequential event ID
+- `run_id` (UUID, foreign key to runs) — which run this event belongs to
+- `event_type` (VARCHAR) — event type: "STEP_START", "STEP_SUCCESS", "STEP_FAILURE", "LOG"
+- `timestamp` (TIMESTAMP) — when the event occurred
+- `step_key` (VARCHAR) — asset/op key the event pertains to
+- `event_specific_data` (JSONB) — event payload (error messages, metadata, etc.)
 
-# Runtime stage
-FROM python:3.14-slim
+**Asset Key Model**:
+- `id` (INTEGER, primary key) — sequential asset key ID
+- `asset_key` (VARCHAR, unique) — asset identifier (e.g., "fetch_continents", "slvr_l1_airport")
+- `last_materialization_timestamp` (TIMESTAMP) — when asset was last successfully materialized
+- `wipe_timestamp` (TIMESTAMP, nullable) — when asset was wiped (if ever)
 
-# Create non-root user
-RUN useradd -m -u 1000 dagster
-USER dagster
+These models are managed entirely by Dagster; application code interacts with them only via Dagster APIs.
 
-WORKDIR /opt/dagster/app
+### Configuration Models
 
-# Copy venv from builder
-COPY --from=builder --chown=dagster:dagster /build/.venv .venv
-
-# Copy Dagster project code
-COPY --chown=dagster:dagster dagster_project/ ./dagster_project/
-COPY --chown=dagster:dagster workspace.yaml ./
-
-ENV PATH="/opt/dagster/app/.venv/bin:$PATH"
-ENV DAGSTER_HOME=/opt/dagster/dagster_home
-
-# Create Dagster home directory for SQLite storage
-RUN mkdir -p $DAGSTER_HOME
-
-EXPOSE 3000
-
-# Run webserver + daemon in dev mode (single process, suitable for local use)
-CMD ["dagster", "dev", "-h", "0.0.0.0", "-p", "3000", "-w", "workspace.yaml"]
+**DbSettings** (Pydantic model):
+```python
+class DbSettings(BaseSettings):
+    host: str = "postgres"
+    port: int = 5432
+    user: str = "dagster_user"
+    password: str = "dagster_user"
+    database: str = "postgres"
 ```
 
-**Design notes**:
+**DagsterSettings** (Pydantic model):
+```python
+class DagsterSettings(BaseSettings):
+    postgres_db: str = "postgres"
+    postgres_user: str = "dagster_user"
+    postgres_password: str = "dagster_user"
+    postgres_host: str = "postgres"
+    postgres_port: int = 5432
+```
 
-- Python 3.14 matches `data_ingestion` (dbt runs in its own container, so version mismatch is not an issue)
-- `uv sync --frozen --no-dev` installs exact locked versions
-- Non-root `dagster` user follows the project's existing security convention
-- `dagster dev` runs both webserver and daemon in a single process (simpler than separate services)
-- `DAGSTER_HOME` points to a directory for SQLite-backed run storage (persisted via volume if needed, but not required
-  for basic functionality)
+**DataIngestionSettings** (Pydantic model):
+```python
+class DataIngestionSettings(BaseSettings):
+    db_host: str = "postgres"
+    db_port: int = 5432
+    db_user: str = "data_ingestion_user"
+    db_password: str = "data_ingestion_user"
+    db_database: str = "postgres"
+```
 
-### Workspace Configuration (`dagster/workspace.yaml`)
+**DbtSettings** (Pydantic model):
+```python
+class DbtSettings(BaseSettings):
+    project_dir: str = "/dbt"
+    profiles_dir: str = "/dbt"
+    target: str = "dev"
+    db_host: str = "postgres"
+    db_port: int = 5432
+    db_user: str = "dbt_user"
+    db_password: str = "dbt_user"
+    db_database: str = "postgres"
+```
+
+### Asset Metadata
+
+Dagster tracks metadata for each asset materialization:
+
+- **Materialization time** — timestamp when asset was last successfully materialized
+- **Execution duration** — how long the asset took to materialize
+- **Row count** (for dbt models) — number of rows in the materialized table
+- **Markdown description** — asset description from Python docstring
+- **Failure metadata** — error message, stack trace, exit code (for failed assets)
+
+This metadata is queryable via Dagster's GraphQL API and visible in the Dagster UI.
+
+## Correctness Properties
+
+**Note**: Property-based testing is not the primary testing strategy for this orchestration service. The core correctness concerns—pipeline execution order, error propagation, retry behavior, and metadata persistence—are better validated through integration tests that exercise the full Dagster runtime against a test database. The properties below describe the expected behaviors, which will be validated through unit and integration tests rather than property-based test generation.
+
+### Property 1: Asset Dependency Enforcement
+
+**Validates: Requirements 3.2, 3.3, 3.5, 4.3, 4.8**
+
+For all pipeline executions, if an upstream asset fails, then all downstream assets SHALL NOT execute.
+
+**Formal statement**: ∀ run, asset_a, asset_b: (depends(asset_b, asset_a) ∧ failed(asset_a, run)) → ¬executed(asset_b, run)
+
+**Testing approach**: Integration test that injects a failure into fetch_countries and verifies fetch_airports and dbt_models are not executed.
+
+**Rationale**: This is a coordination property enforced by the Dagster framework, not custom business logic. Integration tests against the real Dagster runtime provide higher confidence than property tests over mocked dependency graphs.
+
+### Property 2: Run Metadata Persistence
+
+**Validates: Requirements 2.1, 8.1, 8.5**
+
+For all pipeline runs, metadata (status, timestamps, errors) SHALL be persisted to the dagster schema before run completion.
+
+**Formal statement**: ∀ run: completed(run) → ∃ record ∈ dagster.runs: record.run_id = run.id ∧ record.status ∈ {SUCCESS, FAILURE} ∧ record.end_time ≤ now()
+
+**Testing approach**: Integration test that executes a pipeline and queries the dagster.runs table to verify metadata presence and correctness.
+
+**Rationale**: Metadata persistence depends on Dagster's storage layer and Postgres transactional semantics. Integration tests with real database verify this property.
+
+### Property 3: Idempotent Asset Execution
+
+**Validates: Requirements 3.4, 4.5, 8.3, 8.4**
+
+For all data fetcher assets, executing the same asset twice SHALL produce the same database state (truncate-and-reload semantics).
+
+**Formal statement**: ∀ asset ∈ {fetch_continents, fetch_countries, fetch_airports}, state_a, state_b: (execute(asset, state_a) → state_a') ∧ (execute(asset, state_a') → state_a'') → state_a' = state_a''
+
+**Testing approach**: Integration test that materializes fetch_continents twice and verifies bronze.continent_raw contains identical data.
+
+**Rationale**: Idempotence is a property of the data_ingestion fetchers (truncate-and-load), not Dagster orchestration. Integration tests validate that Dagster's subprocess execution preserves this property.
+
+### Property 4: Incremental Model Preservation
+
+**Validates: Requirements 4.6**
+
+For dbt models with merge strategy, re-executing the asset SHALL preserve inserted_at timestamps for unchanged rows.
+
+**Formal statement**: ∀ row ∈ slvr_l2.airport, run_a, run_b: (unchanged(row, run_a, run_b)) → inserted_at(row, run_b) = inserted_at(row, run_a)
+
+**Testing approach**: Integration test that materializes slvr_l2_airport twice with no source changes and verifies inserted_at timestamps are unchanged.
+
+**Rationale**: This property depends on dbt's incremental strategy and the model's SQL logic (COALESCE with existing_data CTE). Integration tests validate that Dagster's dbt execution preserves this behavior.
+
+**Testing Strategy Summary**:
+
+The properties above describe expected orchestration behaviors but are validated through **integration tests** rather than **property-based tests** because:
+- Properties depend on external systems (Postgres, Dagster daemon, subprocess execution)
+- Correctness requires real runtime behavior, not just input/output transformations
+- Integration tests provide higher confidence for coordination logic
+
+**Unit tests** (80% coverage target) validate isolated components:
+- Config parsing, resource creation, error handling in asset functions
+
+**Integration tests** (recommended but not in MVP scope) validate end-to-end properties:
+- Full pipeline execution, dependency enforcement, retry behavior, metadata persistence
+
+**Manual testing checklist** (see Testing Strategy section below) validates cross-service integration.
+
+### 8. Flyway Migrations
+
+**Validates: Requirements 2.2, 2.3, 2.4, 2.6**
+
+New Flyway migration `V20__Create_dagster_schema.sql` (following `V19__Create_service_roles.sql`):
+
+```sql
+-- Migration: V20__Create_dagster_schema.sql
+-- Description: Create dagster schema and dagster_user role for Dagster metadata storage
+
+-- Create dagster schema for Dagster run history, event logs, and schedules
+CREATE SCHEMA IF NOT EXISTS dagster;
+
+-- Create dagster_user role
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'dagster_user') THEN
+        CREATE ROLE dagster_user LOGIN PASSWORD 'dagster_user';
+    END IF;
+END
+$$;
+
+-- Grant schema-level permissions to dagster_user
+GRANT USAGE ON SCHEMA dagster TO dagster_user;
+GRANT CREATE ON SCHEMA dagster TO dagster_user;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA dagster TO dagster_user;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA dagster TO dagster_user;
+
+-- Set default privileges for future tables and sequences
+ALTER DEFAULT PRIVILEGES IN SCHEMA dagster GRANT ALL PRIVILEGES ON TABLES TO dagster_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA dagster GRANT ALL PRIVILEGES ON SEQUENCES TO dagster_user;
+
+COMMENT ON SCHEMA dagster IS 'Dagster orchestration metadata: run history, event logs, schedules, sensors';
+COMMENT ON ROLE dagster_user IS 'Service role for Dagster orchestration service with read-write access to dagster schema only';
+```
+
+**Key design choices**:
+- `dagster` schema created after existing schemas (V01-V19)
+- `dagster_user` role with read-write access to `dagster` schema only
+- Follows same role-creation pattern as `V19__Create_service_roles.sql`
+- Default privileges ensure future Dagster tables inherit correct permissions
+- Comments document purpose for maintainability
+
+**Dagster storage tables**: Dagster automatically creates its own tables in the `dagster` schema on first startup:
+- `runs` — run metadata (status, timestamps, tags)
+- `run_tags` — key-value tags for filtering runs
+- `event_logs` — structured event log for each run
+- `asset_keys` — registry of materialized assets
+- `secondary_indexes` — query optimization indexes
+- Additional tables for schedules, sensors (not used in MVP)
+
+### 9. Docker Compose Changes
+
+**Validates: Requirements 1.4, 1.5, 1.6, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6**
+
+Updated `docker-compose.yaml`:
+
+```yaml
+services:
+
+  postgres:
+    image: postgres
+    container_name: postgres_container
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    healthcheck:
+      test: [ "CMD", "pg_isready", "-q", "-U", "postgres" ]
+
+  flyway-init:
+    image: flyway/flyway
+    container_name: flyway_init_container
+    command:
+      - migrate
+      - -url=jdbc:postgresql://postgres:5432/postgres
+      - -configFiles=/flyway/init/flyway.toml
+      - -environment=init
+      - -environments.init.password=postgres
+      - -environments.init.user=postgres
+    volumes:
+      - ./flyway/init:/flyway/init
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  dagster:
+    build: ./dagster
+    container_name: dagster_container
+    ports:
+      - "3000:3000"
+    environment:
+      # Dagster Postgres storage settings
+      - DAGSTER_POSTGRES_HOST=postgres
+      - DAGSTER_POSTGRES_PORT=5432
+      - DAGSTER_POSTGRES_USER=dagster_user
+      - DAGSTER_POSTGRES_PASSWORD=dagster_user
+      - DAGSTER_POSTGRES_DB=postgres
+      # Data ingestion database settings (for asset execution)
+      - DATA_INGESTION_DB_HOST=postgres
+      - DATA_INGESTION_DB_PORT=5432
+      - DATA_INGESTION_DB_USER=data_ingestion_user
+      - DATA_INGESTION_DB_PASSWORD=data_ingestion_user
+      - DATA_INGESTION_DB_DATABASE=postgres
+      # dbt database settings (for asset execution)
+      - DBT_DB_HOST=postgres
+      - DBT_DB_PORT=5432
+      - DBT_DB_USER=dbt_user
+      - DBT_DB_PASSWORD=dbt_user
+      - DBT_DB_DATABASE=postgres
+      - DBT_PROJECT_DIR=/dbt
+      - DBT_PROFILES_DIR=/dbt
+      - DBT_TARGET=dev
+    volumes:
+      - ./dbt:/dbt:ro  # Mount dbt project as read-only for Dagster to execute
+      - ./data_ingestion:/data_ingestion:ro  # Mount data_ingestion for subprocess execution
+    depends_on:
+      flyway-init:
+        condition: service_completed_successfully
+
+  dbt-docs:
+    build: ./dbt
+    container_name: dbt_docs_container
+    entrypoint: [ "/bin/sh", "-c" ]
+    command: [ "dbt docs generate && dbt docs serve --host 0.0.0.0 --port 8080" ]
+    ports:
+      - "8080:8080"
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=dbt_user
+      - DB_PASSWORD=dbt_user
+      - DB_DATABASE=postgres
+    depends_on:
+      flyway-init:
+        condition: service_completed_successfully
+
+  semantic_layer_server:
+    build: ./semantic_layer_server
+    container_name: semantic_layer_server_container
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=mcp_user
+      - DB_PASSWORD=mcp_user
+      - DB_DATABASE=postgres
+      - SEMANTIC_LAYER_PATH=semantic_layer.yaml
+    depends_on:
+      flyway-init:
+        condition: service_completed_successfully
+```
+
+**Key changes**:
+- **Removed**: `data-ingestion` and `dbt` services (now triggered via Dagster)
+- **Added**: `dagster` service with webserver + daemon
+- **Modified**: `dbt-docs` no longer depends on `dbt` service completion (can start immediately after flyway-init)
+- **Volumes**: Dagster mounts `dbt/` and `data_ingestion/` as read-only for execution
+
+**Service startup order**:
+1. `postgres` starts
+2. `flyway-init` runs after postgres healthy (creates `dagster` schema)
+3. `dagster`, `dbt-docs`, `semantic_layer_server` all start in parallel after flyway-init completes
+
+### 10. Dagster Workspace Configuration
+
+**Validates: Requirements 1.4, 2.1**
+
+Create `dagster/workspace.yaml` for code location configuration:
 
 ```yaml
 load_from:
-  - python_module:
-      module_name: dagster_project
-      working_directory: /opt/dagster/app
-      attribute: defs
+  - python_package:
+      package_name: dagster_orchestration
+      working_directory: /app
 ```
 
-This tells Dagster where to find the `Definitions` object.
+Create `dagster/dagster.yaml` for storage configuration:
 
-## Database Roles and Permissions
+```yaml
+storage:
+  postgres:
+    postgres_db:
+      username:
+        env: DAGSTER_POSTGRES_USER
+      password:
+        env: DAGSTER_POSTGRES_PASSWORD
+      hostname:
+        env: DAGSTER_POSTGRES_HOST
+      db_name:
+        env: DAGSTER_POSTGRES_DB
+      port:
+        env: DAGSTER_POSTGRES_PORT
+      params:
+        connect_timeout: 10
 
-Dagster itself does not connect to the application database (`postgres`). Asset execution invokes existing code that
-connects with its designated role:
+run_launcher:
+  module: dagster.core.launcher
+  class: DefaultRunLauncher
 
-| Asset Type | Executed Code    | Database Role         | Permissions                                          |
-|------------|------------------|-----------------------|------------------------------------------------------|
-| `bronze_*` | `fetch_*.main()` | `data_ingestion_user` | Read-write `brnz` only                               |
-| `dbt_*`    | `dbt build`      | `dbt_user`            | Read `brnz`, read-write `slvr_l1`, `slvr_l2`, `gold` |
+run_coordinator:
+  module: dagster.core.run_coordinator
+  class: DefaultRunCoordinator
 
-Environment variables passed to the Dagster container:
+compute_logs:
+  module: dagster.core.storage.local_compute_log_manager
+  class: LocalComputeLogManager
+  config:
+    base_dir: /app/logs
 
-- `DATA_INGESTION_USER`, `DATA_INGESTION_PASSWORD` (used by `data_ingestion` package's `config.py`)
-- `DBT_USER`, `DBT_PASSWORD` (used by `dbt/profiles.yml`)
+telemetry:
+  enabled: false
+```
 
-The `dagster` service does not set a single `DB_USER`—it exports role-specific credentials for each subsystem.
+**Key design choices**:
+- Postgres storage for durability (run history persists across container restarts)
+- Environment variable configuration matches docker-compose
+- Local compute log storage in `/app/logs` volume
+- Telemetry disabled (matches dbt's `send_anonymous_usage_stats: false`)
+
+## Data Flow
+
+### Manual Pipeline Execution Flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Dagster UI
+    participant Daemon as Dagster Daemon
+    participant Assets as Asset Executors
+    participant DB as Postgres Database
+    
+    User->>UI: Click "Materialize All" on full_pipeline job
+    UI->>Daemon: Queue run
+    Daemon->>Assets: Execute fetch_continents asset
+    Assets->>DB: Truncate + load brnz.continent_raw (as data_ingestion_user)
+    Assets-->>Daemon: Success
+    Daemon->>Assets: Execute fetch_countries asset
+    Assets->>DB: Truncate + load brnz.country_raw (as data_ingestion_user)
+    Assets-->>Daemon: Success
+    Daemon->>Assets: Execute fetch_airports asset
+    Assets->>DB: Truncate + load brnz.airport_raw (as data_ingestion_user)
+    Assets-->>Daemon: Success
+    Daemon->>Assets: Execute dbt models (parallel where possible)
+    Assets->>DB: Transform bronze → silver → gold (as dbt_user)
+    Assets-->>Daemon: Success
+    Daemon->>DB: Store run metadata in dagster schema (as dagster_user)
+    Daemon-->>UI: Run complete
+    UI-->>User: Display success with execution time
+```
+
+### Error Handling Flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Dagster UI
+    participant Daemon as Dagster Daemon
+    participant Assets as Asset Executors
+    participant DB as Postgres
+    
+    User->>UI: Trigger full_pipeline
+    Daemon->>Assets: Execute fetch_continents
+    Assets->>DB: Write to brnz.continent_raw
+    Assets-->>Daemon: Success
+    Daemon->>Assets: Execute fetch_countries
+    Assets->>DB: Write to brnz.country_raw
+    Assets--XDaemon: Failure (Wikidata timeout)
+    Daemon->>DB: Store failure event in dagster.event_logs
+    Daemon->>Assets: Skip fetch_airports (dependency failed)
+    Daemon->>Assets: Skip dbt models (dependency failed)
+    Daemon-->>UI: Run failed
+    UI-->>User: Show error message + stack trace
+    User->>UI: Click "Re-execute" on fetch_countries
+    Daemon->>Assets: Execute fetch_countries only
+    Assets->>DB: Retry write to brnz.country_raw
+    Assets-->>Daemon: Success
+    User->>UI: Click "Re-execute from failure"
+    Daemon->>Assets: Resume pipeline from fetch_airports
+    Assets->>DB: Complete pipeline
+    Assets-->>Daemon: Success
+    Daemon-->>UI: Run complete
+```
 
 ## Error Handling
 
-### Asset Execution Failures
+**Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.5**
 
-When an asset materialization fails (e.g., SPARQL timeout, dbt model syntax error):
+### Asset-Level Error Handling
 
-1. Dagster marks the asset as `FAILED` in the UI
-2. The error message and stack trace are captured and displayed in the run logs
-3. Downstream assets are not materialized (dependency enforcement)
-4. User can:
-    - View logs to diagnose the issue
-    - Fix the underlying code (if it's a code bug) or wait (if it's a transient network issue)
-    - Re-materialize the failed asset directly from the UI
+Each asset captures and logs errors:
 
-### Startup Failures
+1. **Data fetcher failures**:
+   - Subprocess non-zero exit code raises `RuntimeError`
+   - Dagster marks asset as failed
+   - Error message and stderr captured in event log
+   - Downstream assets (fetch_airports, dbt models) skipped
 
-If Dagster fails to start (e.g., bad Python syntax in asset definitions, missing `dbt_project.yml`):
+2. **dbt model failures**:
+   - `dagster-dbt` integration captures dbt errors
+   - Failed model marked as failed asset
+   - dbt compilation/runtime errors visible in Dagster UI
+   - Downstream models skipped
 
-- The container logs the error to stderr
-- The container may exit or enter a restart loop (depending on Docker Compose restart policy)
-- User checks `docker compose logs dagster` to diagnose
+3. **Database connection failures**:
+   - SQLAlchemy connection errors propagate to asset failure
+   - Tenacity retry logic handles transient failures (similar to `data_ingestion/sparql_client.py`)
+   - Persistent failures fail the asset with connection error details
 
-**Mitigation**: Asset definitions are validated at import time; Dagster will refuse to start if `Definitions` cannot be
-constructed, providing immediate feedback.
+### Run-Level Error Handling
 
-### Database Connection Failures
+Dagster daemon handles run-level failures:
 
-If an asset cannot connect to Postgres (e.g., wrong credentials, Postgres down):
+1. **Partial success tracking**: Assets that succeeded before failure remain marked as succeeded
+2. **Failure propagation**: Failed asset prevents downstream asset execution
+3. **Metadata preservation**: Run status, timestamps, and logs stored in `dagster.runs` and `dagster.event_logs`
 
-- The underlying code (`fetch_*.main()` or `dbt build`) raises an exception
-- Dagster captures it as an asset execution failure
-- User sees the connection error in the run logs
+### Retry Capabilities
 
-**No special Dagster handling needed**: the existing code already has retry logic (e.g., `tenacity` in `data_ingestion`)
-or clear error messages (e.g., dbt's connection test output).
+**Validates: Requirements 8.3, 8.4**
+
+Dagster UI provides multiple retry options:
+
+1. **Re-execute from failure**: Re-run only failed assets and their downstream dependencies
+2. **Re-execute asset**: Re-run a single asset (ignoring upstream state)
+3. **Re-execute full run**: Start fresh run of entire job
+
+All retry options accessible via UI:
+- Run details page → "Re-execute" button
+- Asset details page → "Materialize" button
+- Launchpad → Manual asset selection
 
 ## Testing Strategy
 
 ### Unit Tests
 
-**Scope**: Test that asset definitions are well-formed and dependencies are correct, without executing the underlying
-fetch/dbt logic.
+**Coverage target**: 80% (matching `data_ingestion` and `semantic_layer_server`)
 
-**Approach**:
+1. **Config module tests** (`tests/unit/test_config.py`):
+   - Settings classes parse environment variables correctly
+   - Connection string builders produce valid URLs
+   - Default values match docker-compose expectations
 
-- Use `dagster_test` fixtures to validate the `Definitions` object loads without errors
-- Assert asset keys, groups, and dependencies match expectations (e.g., `bronze_continent` has no upstream deps,
-  `slvr_l1_continent` depends on `bronze_continent`)
-- Mock the underlying fetch functions and dbt CLI invocations to verify assets call them with correct arguments
+2. **Resource module tests** (`tests/unit/test_resources.py`):
+   - Database resource creates SQLAlchemy engines with correct config
+   - Connection pooling parameters set correctly
 
-**Example test** (`dagster/tests/test_assets.py`):
+3. **Asset tests** (`tests/unit/test_assets.py`):
+   - Data ingestion assets call subprocess with correct environment
+   - Error handling raises RuntimeError on non-zero exit
+   - Logging captures subprocess output
 
-```python
-from dagster import build_op_context, materialize
-from dagster_project import defs
-
-
-def test_bronze_continent_asset_definition():
-    """Verify bronze_continent asset is registered and has no dependencies."""
-    asset = defs.get_asset_def("bronze_continent")
-    assert asset is not None
-    assert asset.group_name == "bronze"
-    assert len(asset.asset_deps) == 0  # No upstream dependencies
-
-
-def test_bronze_to_silver_dependency():
-    """Verify slvr_l1_continent depends on bronze_continent."""
-    asset = defs.get_asset_def("slvr_l1_continent")
-    deps = {key.path[-1] for key in asset.asset_deps}
-    assert "continent" in deps  # Depends on bronze.continent
-```
-
-**Testing philosophy**: Do not test `fetch_continents.main()` or dbt models here—those are tested in their respective
-projects (`data_ingestion/tests/`, `dbt test`). Dagster tests verify only the orchestration layer (asset registration,
-dependency graph correctness).
+4. **Job tests** (`tests/unit/test_jobs.py`):
+   - Job definitions select correct assets
+   - Asset selection matches expected groups
 
 ### Integration Tests
 
-**Scope**: Verify the full pipeline runs end-to-end in a local Docker Compose environment.
+Not included in MVP but recommended for future work:
 
-**Approach** (manual, documented in `dagster/AGENTS.md`):
+1. **End-to-end pipeline test**: Execute full_pipeline job against test database
+2. **Incremental model test**: Verify dbt merge strategy preserves `inserted_at` on updates
+3. **Retry test**: Verify failed asset can be re-executed successfully
 
-1. `docker compose down -v` (clean slate)
-2. `docker compose up --build dagster`
-3. Open Dagster UI, materialize all assets
-4. Verify all assets succeed
-5. Query Postgres to confirm data exists in bronze, silver, gold
+### Manual Testing Checklist
 
-**Not automated in CI**: This requires a running Postgres instance and actual network calls to Wikidata (or mocks set up
-at the Docker Compose level), which is beyond the scope of fast unit tests. Document as a pre-release validation
-checklist instead.
+Pre-deployment validation:
 
-### Smoke Tests
-
-**Scope**: Verify the Dagster service starts and the UI is accessible.
-
-**Approach**: Add a health check to the Docker Compose service definition that curls the Dagster UI:
-
-```yaml
-dagster:
-  # ... existing config ...
-  healthcheck:
-    test: [ "CMD", "curl", "-f", "http://localhost:3000/server_info" ]
-    interval: 10s
-    timeout: 5s
-    retries: 5
-```
-
-If this passes, the webserver is running and the workspace loaded successfully.
-
-## Logging and Observability
-
-### Execution Logs
-
-- **Source**: stdout/stderr from `fetch_*.main()` and `dbt build`
-- **Capture**: Dagster automatically captures subprocess output and displays it in the UI under each run's "Logs" tab
-- **Retention**: Stored in Dagster's run storage (SQLite in `$DAGSTER_HOME`), persists across container restarts if
-  `DAGSTER_HOME` is a volume
-
-### Asset Metadata
-
-For each materialization, Dagster records:
-
-- Start time, end time, duration
-- Status (success, failure)
-- User who triggered it (if authentication is added later)
-- Logs and error traces
-
-### Lineage Visualization
-
-The Dagster UI's "Asset Lineage" view shows:
-
-- The full dependency graph (bronze → silver → gold)
-- Which assets are "stale" (upstream assets have been re-materialized more recently than downstream)
-- Last materialization timestamp for each asset
-
-This replaces the need for a separate lineage tool.
+1. ✅ `docker compose up --build` starts all services without errors
+2. ✅ Dagster UI accessible at `http://localhost:3000`
+3. ✅ Full pipeline visible in UI with correct asset dependencies
+4. ✅ Materialize full_pipeline succeeds
+5. ✅ Bronze tables populated with data
+6. ✅ dbt models execute and populate silver/gold layers
+7. ✅ Run history visible in Dagster UI
+8. ✅ Failed asset shows error message in UI
+9. ✅ Re-execute from failure works
+10. ✅ dbt docs accessible at `http://localhost:8080`
+11. ✅ MCP server accessible at `http://localhost:8000`
 
 ## Documentation Updates
 
-### Repository Root (`../AGENTS.md`)
+**Validates: Requirements 10.1, 10.2, 10.3, 10.4, 10.5**
 
-**Changes**:
+### Repository Root `AGENTS.md`
 
-- Remove documentation for the `data-ingestion` and `dbt` services (no longer run as one-shot services)
-- Add `dagster` service to the "Service topology" section:
-  ```
-  5. `dagster` — built from `dagster/Dockerfile`, runs Dagster webserver + daemon. Depends on
-     `flyway-init` completing successfully. Exposes web UI on port 3000. Does not automatically
-     materialize assets on startup; user must trigger execution manually through the UI.
-  ```
-- Update "Running the stack" section:
-  ```
-  docker compose up --build       # start postgres, run migrations, start Dagster UI
-  # Open http://localhost:3000, manually materialize assets
-  ```
-
-### Dagster Sub-Project (`dagster/AGENTS.md`)
-
-**New file**, structured similarly to `data_ingestion/AGENTS.md` and `dbt/AGENTS.md`:
-
-- **Purpose**: Orchestrates data ingestion and dbt transformations using Dagster's asset model
-- **Architecture**: Asset definitions, dependency graph, how to add new assets
-- **Running locally**: `docker compose up dagster`, accessing the UI
-- **Testing**: How to run unit tests, what they cover
-- **Standards**: Python 3.14, uv, no schedules by default, asset naming conventions
-
-### README (`../README.md`)
-
-**Changes**:
-
-- Update "Getting Started" to mention Dagster UI and manual execution:
-  ```
-  3. Open the Dagster UI at http://localhost:3000
-  4. Click "Materialize all" to load data and run transformations
-  ```
-- Add a "Data Pipeline" section explaining the bronze/silver/gold flow and how to trigger it via Dagster
-
-### CHANGELOG (`../CHANGELOG.md`)
-
-**Add** (under next version heading):
+Update service topology section:
 
 ```markdown
+## Service topology (docker-compose.yaml)
+
+Startup order, enforced via `depends_on`:
+
+1. `postgres` — Postgres image, exposed on `5432`, credentials `postgres`/`postgres`. Healthcheck
+   via `pg_isready`.
+2. `flyway-init` — runs once `postgres` is healthy. Applies every migration in `flyway/init/`
+   against the `postgres` database using `flyway/init/flyway.toml`. Must complete successfully
+   before `dagster`, `dbt-docs`, and `semantic_layer_server` start.
+3. `dagster` — built from `dagster/Dockerfile`, runs both webserver and daemon via `dagster dev`.
+   Exposes Dagster UI on port 3000. Orchestrates data ingestion fetchers and dbt models. Connects
+   to the `postgres` service using `DAGSTER_POSTGRES_*` env vars for metadata storage and `DB_*`
+   env vars for data fetcher/dbt execution.
+4. `dbt-docs` — built from `dbt/Dockerfile`, serves dbt documentation on port 8080. No longer
+   depends on automatic dbt execution; documentation generated on startup.
+5. `semantic_layer_server` — built from `semantic_layer_server/Dockerfile`, starts the FastMCP
+   server once `flyway-init` has completed successfully. Runs as the `mcp_user` database role with
+   read-only access to the gold schema. Exposed on port `8000`.
+
+**Removed services**: `data-ingestion` and `dbt` services have been removed from automatic
+execution. Data ingestion and dbt transformations are now triggered manually via the Dagster UI.
+
+When adding a new service that reads or writes the database, depend on `flyway-init` completing
+successfully, not just on `postgres` being healthy, otherwise it may race the schema migrations.
+```
+
+Add new sub-project section:
+
+```markdown
+- `dagster/` — Dagster orchestration service that coordinates execution of data ingestion scripts
+  and dbt transformations. Provides a web UI for manual pipeline triggering, run history tracking,
+  and error diagnostics. Stores metadata in a dedicated `dagster` schema within the Postgres
+  database. See `dagster/AGENTS.md`.
+```
+
+### Repository Root `README.md`
+
+Add usage section:
+
+```markdown
+## Running the Stack
+
+```shell
+docker compose up --build       # start postgres, run migrations, start services
+docker compose down              # stop services
+docker compose down -v --remove-orphans   # full teardown, including volumes
+```
+
+After startup, access:
+- **Dagster UI**: http://localhost:3000 — trigger and monitor data pipelines
+- **dbt Docs**: http://localhost:8080 — browse data model documentation
+- **MCP Server**: http://localhost:8000 — query gold layer via Model Context Protocol
+
+## Manual Pipeline Execution
+
+The data pipeline no longer runs automatically on startup. To populate the database:
+
+1. Open the Dagster UI at http://localhost:3000
+2. Navigate to "Assets" in the sidebar
+3. Click "Materialize all" to execute the full pipeline, or
+4. Select individual assets (fetchers or dbt models) and click "Materialize"
+
+The pipeline executes in dependency order:
+- `fetch_continents` → `fetch_countries` → `fetch_airports` (populate bronze layer)
+- dbt models (transform bronze → silver → gold layers)
+
+Run history, logs, and error details are visible in the Dagster UI.
+```
+
+### Repository Root `CHANGELOG.md`
+
+Add new entry (version increment determined during implementation):
+
+```markdown
+## [X.Y.Z] - 2024-MM-DD
+
 ### Added
 
-- Dagster orchestration service for manual, user-triggered data pipeline execution
-- Dagster web UI on port 3000 for asset materialization, lineage visualization, and execution logs
-- Asset definitions wrapping data ingestion scripts and dbt models with explicit bronze → silver → gold dependencies
+- Dagster orchestration service for manual pipeline execution via web UI
+- `dagster/` sub-project with Dagster assets for data ingestion and dbt models
+- Postgres-backed Dagster metadata storage in dedicated `dagster` schema
+- `dagster_user` database role with read-write access to `dagster` schema
+- dbt-docs service for browsing data model documentation
+- Flyway migration `V20__Create_dagster_schema.sql` for Dagster metadata
 
 ### Changed
 
-- Removed automatic execution of `data-ingestion` and `dbt` services on `docker compose up`
-- Data pipeline now requires manual triggering through Dagster UI instead of running automatically
+- Replaced automatic data ingestion and dbt execution with manual Dagster-triggered runs
+- Updated docker-compose.yaml to remove `data-ingestion` and `dbt` services
+- Modified service startup sequence: postgres → flyway-init → dagster/dbt-docs/semantic_layer_server
+
+### Removed
+
+- Automatic pipeline execution on `docker compose up`
+- `data-ingestion` and `dbt` services from docker-compose.yaml (functionality moved to Dagster)
 ```
 
-## Migration Path
+### `dagster/AGENTS.md`
 
-To preserve existing functionality during the transition:
+New file documenting the Dagster sub-project for AI assistants:
 
-1. **Phase 1 (this spec)**: Add Dagster, remove one-shot services
-    - Users who want automatic execution on startup can temporarily add
-      `command: ["dagster", "job", "execute", "-j", "materialize_all"]` to the `dagster` service (not part of the
-      default implementation, but documented as an override option in `dagster/AGENTS.md`)
+```markdown
+# AGENTS.md — dagster
 
-2. **Phase 2 (future)**: Add schedules/sensors as opt-in features
-    - Document how to add a daily schedule for `bronze_*` assets
-    - Add a freshness sensor that alerts if bronze data is >7 days old
+Instructions for AI assistants working in this sub-project. Scope: `dagster/` only. For
+human-oriented documentation see `dagster/README.md`. For how this sub-project fits into the wider
+repo see `../AGENTS.md`.
 
-3. **Phase 3 (future)**: Migrate `dbt-docs` back as a Dagster-triggered service
-    - Add a manual "Generate dbt docs" action that runs `dbt docs generate && dbt docs serve`
+## Purpose
 
-## Correctness Properties
+Orchestrates data ingestion scripts and dbt transformations via Dagster. Provides a web UI for
+manual pipeline execution, run history tracking, and error diagnostics. Stores metadata in a
+dedicated `dagster` schema within the Postgres database. Runs as multiple database roles depending
+on the operation: `dagster_user` for metadata storage, `data_ingestion_user` for fetcher execution,
+and `dbt_user` for dbt model execution.
 
-### Property 1: Service Initialization Without Execution
+## Architecture
 
-**Validates: Requirements 1.1, 1.2, 1.6, 4.1, 4.2**
+- `src/dagster_orchestration/config.py` — Pydantic settings for database, Dagster, data ingestion, and dbt configuration
+- `src/dagster_orchestration/resources.py` — Dagster resources for SQLAlchemy database engines
+- `src/dagster_orchestration/assets/data_ingestion.py` — Dagster assets wrapping data_ingestion fetcher scripts
+- `src/dagster_orchestration/assets/dbt.py` — Dagster-dbt integration for dbt model assets
+- `src/dagster_orchestration/jobs.py` — Job definitions (full_pipeline, data_ingestion_only, dbt_only)
+- `src/dagster_orchestration/definitions.py` — Dagster Definitions object wiring assets, jobs, and resources
+- `workspace.yaml` — Code location configuration for Dagster webserver
+- `dagster.yaml` — Storage and launcher configuration for Dagster daemon
 
-For all Docker Compose startups, when `docker compose up` completes successfully, then Dagster webserver is running AND
-listening on port 3000 AND no asset has been materialized.
+## Standards and conventions
 
-**Validation approach**: Integration test that runs `docker compose up`, curls `http://localhost:3000/graphql` with a
-query for asset materialization history, asserts the response shows zero materializations.
+- **Python version**: `>=3.14.6`. Managed with `uv`; always use `uv sync` / `uv run`, not `pip`
+  or a manually activated venv.
+- **Versioning**: do not change the `version` in `pyproject.toml`. It stays at `0.1.0`. Releases
+  are versioned at repo level in `../VERSION`.
+- **Docstrings**: Google-style, required on public modules/functions/classes (ruff's `D` rules).
+- **Keyword arguments**: prefer calling functions with keyword arguments (`foo(a=b)`) over
+  positional arguments (`foo(b)`).
+- **Linting/formatting**: `ruff` with `select = ["ALL"]` minus standard ignores. Line length 120,
+  double quotes. Run `uv run task lint` / `uv run task format`.
+- **Type checking**: `ty` (`uv run task check-types`). Keep functions fully type-annotated.
+- **Tests**: `pytest` under `tests/unit/`, coverage gate 80%. Run `uv run task tests`.
+- **Task runner**: use `uv run task <name>` (see `pyproject.toml`'s `[tool.taskipy.tasks]`).
+- **Docker image**: multi-stage build, non-root `app` user, `dagster dev` command.
+```
 
-### Property 2: Manual Triggering Exclusivity
+### `dagster/README.md`
 
-**Validates: Requirements 2.1, 2.4, 3.2, 3.6, 4.4**
+New file documenting the Dagster sub-project for humans:
 
-For all assets, an asset transitions from unmaterialized to materialized if and only if a user explicitly triggers
-materialization via the Dagster UI or API.
+```markdown
+# Dagster Orchestration Service
 
-**Validation approach**: Unit test that verifies no schedules or sensors are attached to any asset definition (assert
-`asset.schedules == []` and `asset.sensors == []` for every asset in `defs.get_all_asset_defs()`).
+Dagster-based orchestration service for the semantic-mcp-playground data pipeline.
 
-### Property 3: Dependency Enforcement
+## Features
 
-**Validates: Requirements 5.1, 5.2, 5.3, 5.5**
+- **Manual Pipeline Execution**: Trigger data ingestion and dbt transformations via web UI
+- **Run History**: Track pipeline execution history with timestamps, duration, and status
+- **Error Diagnostics**: View detailed error messages and stack traces for failed runs
+- **Retry Capabilities**: Re-execute failed assets without re-running successful upstream dependencies
+- **Asset Lineage**: Visualize data flow from bronze → silver → gold layers
 
-For all asset pairs (A, B) where B depends on A, B cannot successfully materialize unless A has been successfully
-materialized more recently than B's last failed or unmaterialized state.
+## Architecture
 
-**Validation approach**: Unit test using Dagster's test harness: materialize `slvr_l1_continent` without first
-materializing `bronze_continent`, assert the materialization fails with a dependency error.
+- **Assets**: Dagster assets wrap data_ingestion fetcher scripts and dbt models
+- **Jobs**: Pre-defined jobs for full pipeline, data ingestion only, and dbt only
+- **Resources**: Database connections for different service roles (data_ingestion_user, dbt_user)
+- **Storage**: Postgres-backed metadata storage in `dagster` schema
 
-### Property 4: Role-Based Execution Context
+## Usage
 
-**Validates: Requirements 6.1, 6.2**
+### Starting the Service
 
-For all bronze asset materializations, the executed code connects to Postgres as `data_ingestion_user`. For all dbt
-asset materializations, the executed code connects to Postgres as `dbt_user`.
+```shell
+docker compose up --build dagster
+```
 
-**Validation approach**: Integration test with Postgres query logging enabled: materialize `bronze_continent`, query
-`pg_stat_activity` or connection logs, assert the connection user is `data_ingestion_user`. Repeat for a dbt asset,
-assert `dbt_user`.
+Access the Dagster UI at http://localhost:3000
 
-### Property 5: Execution Observability
+### Manual Pipeline Execution
 
-**Validates: Requirements 7.1, 7.2, 7.3**
+1. Navigate to "Assets" in the sidebar
+2. Click "Materialize all" to execute the full pipeline
+3. Monitor execution in real-time
+4. View run history in "Runs" tab
 
-For all asset materializations, when execution completes (success or failure), then Dagster UI displays execution
-status, duration, logs, and error trace (if failure).
+### Re-executing Failed Runs
 
-**Validation approach**: Integration test that materializes an asset via Dagster API, queries the run result via
-GraphQL, asserts `run.status`, `run.duration`, and `run.logs` are non-empty.
+1. Navigate to the failed run in "Runs" tab
+2. Click "Re-execute from failure" to resume from the failed asset
+3. Or click "Re-execute" to start the full run from scratch
 
-### Property 6: Execution History Persistence
+## Development
 
-**Validates: Requirements 7.5**
+### Setup
 
-For all materializations, the execution record persists in Dagster storage and survives Dagster service restarts.
+```shell
+uv sync
+uv run task tests
+```
 
-**Validation approach**: Integration test that materializes an asset, stops the Dagster container, restarts it, queries
-asset materialization history via API, asserts the previous run is still present.
+### Running Locally
 
-## Open Questions
+```shell
+uv run dagster dev
+```
 
-1. **dbt-docs service**: Should we keep it as a manual service (user starts it separately when needed) or remove it
-   entirely? Current design removes it; can be re-added later if requested.
-    - **Decision**: Remove for now, document re-addition as a future enhancement.
+## Future Enhancements
 
-2. **Dagster run storage**: SQLite (ephemeral unless mounted) vs. Postgres (requires another schema). SQLite is simpler
-   for local dev; Postgres is more production-ready.
-    - **Decision**: Use SQLite in `$DAGSTER_HOME` (ephemeral by default). Users can mount a volume if they want
-      persistent history. Document Postgres-backed storage as an advanced configuration option in `dagster/AGENTS.md`.
+- **Scheduled Runs**: Add Dagster schedules for automatic daily/weekly pipeline execution
+- **Sensors**: Monitor bronze layer for new data and trigger dbt transformations automatically
+- **Partitioned Assets**: Support date-based partitioning for incremental data loads
+```
 
-3. **Health checks**: Should `semantic_layer_server` depend on Dagster? Or just on `flyway-init`?
-    - **Decision**: Depend only on `flyway-init`. The semantic layer server can start before data is loaded; queries
-      will return empty results until assets are materialized, which is acceptable.
+## Future Enhancements
 
-4. **Asset naming convention**: Should dbt assets use the full model name (`slvr_l1_continent`) or the alias
-   (`continent`)? The former is unambiguous but verbose; the latter is concise but can collide across layers.
-    - **Decision**: Use the full model name (what `dagster-dbt` generates by default). It matches dbt's own namespace
-      and prevents key collisions.
+**Validates: Requirement 9.1, 9.2, 9.3**
+
+The design supports these future enhancements without significant refactoring:
+
+### 1. Scheduled Pipeline Execution
+
+Add a Dagster schedule to `jobs.py`:
+
+```python
+from dagster import ScheduleDefinition
+
+daily_pipeline_schedule = ScheduleDefinition(
+    name="daily_full_pipeline",
+    cron_schedule="0 2 * * *",  # 2 AM daily
+    job=full_pipeline,
+)
+```
+
+Register in `definitions.py`:
+
+```python
+defs = Definitions(
+    assets=all_assets,
+    jobs=[full_pipeline, data_ingestion_only, dbt_only],
+    schedules=[daily_pipeline_schedule],  # Add schedules list
+    resources={...},
+)
+```
+
+No structural changes required; schedule definitions added incrementally.
+
+### 2. Bronze Layer Sensors
+
+Add a sensor to trigger dbt transformations when bronze data changes:
+
+```python
+from dagster import sensor, RunRequest, SensorEvaluationContext
+
+@sensor(
+    name="bronze_data_updated",
+    job=dbt_only,
+)
+def bronze_data_sensor(context: SensorEvaluationContext):
+    """Trigger dbt transformations when bronze layer updated."""
+    # Query database for recent bronze layer updates
+    # Return RunRequest if new data detected
+    ...
+```
+
+### 3. Partitioned Assets
+
+Add date-based partitioning to data fetchers for incremental loads:
+
+```python
+from dagster import DailyPartitionsDefinition
+
+@asset(
+    partitions_def=DailyPartitionsDefinition(start_date="2024-01-01"),
+    ...
+)
+def fetch_continents_asset(context: AssetExecutionContext):
+    """Fetch continents for specific date partition."""
+    partition_date = context.partition_key
+    # Execute fetcher with date filter
+    ...
+```
+
+### 4. Multi-Container Deployment
+
+For production, separate webserver and daemon into different containers:
+
+- `dagster-webserver` service: `CMD ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000"]`
+- `dagster-daemon` service: `CMD ["dagster-daemon", "run"]`
+
+Both services share the same code location and Postgres storage.
+
+## Traceability Matrix
+
+| Requirement | Design Component | Validation |
+|------------|------------------|------------|
+| 1.1 | dagster/ sub-project structure | Dagster Sub-Project section |
+| 1.2 | pyproject.toml, Dockerfile, AGENTS.md, README.md | Dagster Sub-Project section |
+| 1.3 | pyproject.toml dependencies | Dagster Sub-Project section |
+| 1.4 | docker-compose.yaml dagster service | Docker Compose Changes section |
+| 1.5 | depends_on: flyway-init | Docker Compose Changes section |
+| 1.6 | ports: "3000:3000" | Docker Compose Changes section |
+| 1.7 | environment: DB_* variables | Docker Compose Changes section |
+| 2.1 | dagster.yaml storage.postgres config | Dagster Workspace Configuration section |
+| 2.2 | V20__Create_dagster_schema.sql | Flyway Migrations section |
+| 2.3 | CREATE SCHEMA dagster | Flyway Migrations section |
+| 2.4 | Migration V20 follows V19 | Flyway Migrations section |
+| 2.5 | CREATE ROLE dagster_user | Flyway Migrations section |
+| 2.6 | GRANT permissions to dagster_user | Flyway Migrations section |
+| 3.1 | fetch_continents/countries/airports assets | Data Ingestion Assets section |
+| 3.2 | deps=["fetch_continents"] on fetch_countries | Data Ingestion Assets section |
+| 3.3 | deps=["fetch_countries"] on fetch_airports | Data Ingestion Assets section |
+| 3.4 | subprocess.run() with fetcher script | Data Ingestion Assets section |
+| 3.5 | RuntimeError on non-zero exit | Data Ingestion Assets section |
+| 3.6 | Dagster UI retry capabilities | Error Handling section |
+| 3.7 | env: data_ingestion_user credentials | Data Ingestion Assets section |
+| 4.1 | dagster-dbt integration | dbt Assets section |
+| 4.2 | DbtProject(project_dir="/dbt") | dbt Assets section |
+| 4.3 | deps on data fetchers (implicit via Definitions) | dbt Assets section |
+| 4.4 | dbt manifest parsing for dependencies | dbt Assets section |
+| 4.5 | dbt.cli(["build"]) execution | dbt Assets section |
+| 4.6 | Incremental models work without modification | dbt Assets section |
+| 4.7 | DBT_DB_USER=dbt_user | Docker Compose Changes section |
+| 4.8 | dagster-dbt captures errors | Error Handling section |
+| 5.1 | postgres service unchanged | Docker Compose Changes section |
+| 5.2 | flyway-init runs V20 migration | Docker Compose Changes section |
+| 5.3 | dagster depends_on: flyway-init | Docker Compose Changes section |
+| 5.4 | semantic_layer_server depends_on: flyway-init | Docker Compose Changes section |
+| 5.5 | data-ingestion service removed | Docker Compose Changes section |
+| 5.6 | dbt service removed | Docker Compose Changes section |
+| 5.7 | DB_* env vars in dagster service | Docker Compose Changes section |
+| 5.8 | Dagster UI shows pipeline structure | Manual Pipeline Execution Flow |
+| 6.1 | dbt-docs service defined | Docker Compose Changes section |
+| 6.2 | dbt docs serve command | Docker Compose Changes section |
+| 6.3 | depends_on: flyway-init | Docker Compose Changes section |
+| 6.4 | ports: "8080:8080" | Docker Compose Changes section |
+| 6.5 | dbt docs generate in command | Docker Compose Changes section |
+| 6.6 | dbt docs serve in command | Docker Compose Changes section |
+| 7.1 | full_pipeline job definition | Job Definitions section |
+| 7.2 | AssetSelection.all() in job | Job Definitions section |
+| 7.3 | Dagster UI real-time status | Manual Pipeline Execution Flow |
+| 7.4 | Run completion status display | Manual Pipeline Execution Flow |
+| 7.5 | Individual asset materialization | Job Definitions section |
+| 8.1 | RuntimeError captures error message | Error Handling section |
+| 8.2 | Dagster event logs store errors | Error Handling section |
+| 8.3 | Re-execute from failure button | Error Handling section |
+| 8.4 | Partial success tracking | Error Handling section |
+| 8.5 | Run metadata in dagster.runs | Error Handling section |
+| 9.1 | ScheduleDefinition example | Future Enhancements section |
+| 9.2 | dagster/README.md schedule docs | Documentation Updates section |
+| 9.3 | No structural barriers to schedules | Future Enhancements section |
+| 10.1 | AGENTS.md service topology update | Documentation Updates section |
+| 10.2 | AGENTS.md startup sequence update | Documentation Updates section |
+| 10.3 | README.md usage instructions | Documentation Updates section |
+| 10.4 | CHANGELOG.md entry | Documentation Updates section |
+| 10.5 | VERSION increment (during implementation) | Documentation Updates section |

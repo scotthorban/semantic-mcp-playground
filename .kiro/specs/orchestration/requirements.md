@@ -2,223 +2,219 @@
 
 ## Introduction
 
-This document specifies the requirements for integrating Dagster as an orchestration service into the
-semantic-mcp-playground project. Currently, the project uses Docker Compose to run data ingestion scripts and dbt
-transformations as one-time batch services that execute automatically on startup. This approach has limitations: it
-re-runs the entire pipeline every time `docker compose up` is executed, even when data already exists in the database,
-and provides no visibility into execution status, lineage, or failure recovery.
+This document specifies the requirements for adding a Dagster-based orchestration service to the semantic-mcp-playground repository. The orchestration service will manage the execution of data ingestion scripts and dbt transformations, providing a web UI for manual pipeline execution while maintaining the existing medallion architecture (bronze → silver → gold layers).
 
-The Dagster integration will replace the automatic execution model with a manual, user-triggered workflow. Users will
-start the Docker Compose stack to initialize all services, including Dagster's web UI, but no data ingestion or
-transformation will occur until the user explicitly materializes assets through the Dagster interface. This provides
-control over when pipelines run, visibility into asset dependencies (bronze → silver → gold), and observability through
-logs and execution history.
+Currently, the repository runs data ingestion and dbt transformations sequentially via docker-compose service dependencies. This approach lacks visibility, manual control, retry capabilities, and pipeline observability. The Dagster service will provide an orchestration layer that allows users to manually trigger and monitor pipeline runs through a web interface while preserving the ability to initialize the entire stack with a single `docker compose up --build` command.
 
-The implementation will wrap existing data ingestion Python scripts and dbt models as Dagster assets, preserving the
-current code and database schema while adding orchestration capabilities. The Dagster service will run as a single
-Docker container alongside the existing Postgres, Flyway, and semantic layer server services.
+### Context
+
+The existing repository structure includes:
+- `flyway/` — schema migrations creating `brnz`, `slvr_l1`, `slvr_l2`, and `gold` schemas
+- `data_ingestion/` — Python package fetching reference data (continents, countries, airports) from Wikidata into bronze layer
+- `dbt/` — dbt project transforming bronze → silver → gold layers
+- `semantic_layer_server/` — FastMCP server for natural language queries against the gold layer
+- Docker Compose orchestration with service dependencies ensuring proper startup order
 
 ## Glossary
 
-- **Dagster**: An open-source data orchestrator for building, scheduling, and monitoring data pipelines using a
-  software-defined asset model.
-- **Asset**: In Dagster, a versioned unit of data (e.g., a database table, file, or model) that is produced by a
-  computation and tracked through its lineage.
-- **Materialization**: The act of computing and persisting an asset by running its associated code or transformation
-  logic.
-- **Bronze Layer**: The raw data layer in the medallion architecture, populated by data ingestion scripts fetching data
-  from external sources (currently Wikidata via SPARQL).
-- **Silver Layer**: The intermediate transformation layer consisting of `slvr_l1` (flattened, type-cast data) and
-  `slvr_l2` (deduplicated, normalized entities) schemas.
-- **Gold Layer**: The final dimensional model layer exposed to downstream consumers like the semantic layer MCP server.
-- **dbt**: Data build tool, used to transform bronze data into silver and gold layers through SQL models.
-- **Docker Compose Stack**: The local development environment defined in `docker-compose.yaml`, orchestrating Postgres,
-  Flyway migrations, data ingestion, dbt, and the semantic layer server.
-- **Data Ingestion Scripts**: Python scripts in the `data_ingestion/` package that fetch reference data from external
-  sources and load it into the bronze schema tables.
-- **Flyway**: Database migration tool that manages schema DDL for the bronze, silver, and gold layers.
-- **Manual Triggering**: A workflow pattern where pipelines do not execute automatically on service startup but require
-  explicit user action to run.
+- **Dagster**: Open-source data orchestration platform that manages pipeline execution, provides a web UI, and tracks run history
+- **Asset**: Dagster's term for a data artifact (table, file, model output) produced by a pipeline step
+- **Job**: A Dagster executable unit that defines which assets to materialize
+- **Run**: A single execution of a Dagster job, tracked with metadata and logs
+- **Sensor**: A Dagster component that polls for conditions and triggers jobs (not used in MVP)
+- **Schedule**: A Dagster component that triggers jobs on a time-based schedule (not used in MVP)
+- **Medallion Architecture**: Data pipeline pattern with bronze (raw), silver (cleaned/typed), and gold (dimensional model) layers
+- **Data Fetcher**: Python scripts in `data_ingestion/src/data_ingestion/fetchers/` that retrieve data from external sources
+- **dbt Model**: SQL transformation defined in `dbt/models/` that reads from one layer and writes to another
+- **Dagster UI**: Web interface for viewing pipeline structure, triggering runs, and monitoring execution
+- **dbt Docs**: Web interface for viewing dbt model documentation and lineage
+- **Orchestration Service**: The Dagster-based service that coordinates execution of data fetchers and dbt models
+- **Service Role**: Database role with specific schema-level permissions (e.g., `dbt_user`, `data_ingestion_user`)
 
 ## Requirements
 
 ### Requirement 1: Dagster Service Integration
 
-**User Story:**
-As a developer, I want Dagster added to the Docker Compose stack so that I can orchestrate data pipelines through a
-unified interface without leaving the local development environment.
+**User Story:** As a data engineer, I want a Dagster service integrated into the docker-compose stack so that I can orchestrate data pipelines through a web UI.
 
 #### Acceptance Criteria
 
-1.1 THE system SHALL add a Dagster service to `docker-compose.yaml` that runs the Dagster web UI and daemon in a single
-container.
+1.1 THE orchestration service SHALL be implemented as a new Python sub-project under `dagster/` at the repository root
 
-1.2 WHEN the Dagster service starts, THE system SHALL depend on the successful completion of the `flyway-init` service
-to ensure database schemas exist before Dagster attempts to connect.
+1.2 THE `dagster/` sub-project SHALL follow the same project structure as `data_ingestion/` and `semantic_layer_server/`, including:
+  - `src/` folder for source code
+  - `pyproject.toml` with uv package configuration
+  - `AGENTS.md` file with AI assistant instructions
+  - `README.md` file with human-oriented documentation
+  - `.python-version` file specifying Python version
+  - `Dockerfile` for containerization
 
-1.3 THE Dagster service SHALL connect to the Postgres database using environment variables (`DB_HOST`, `DB_PORT`,
-`DB_NAME`, `DB_USER`, `DB_PASSWORD`) consistent with other services in the stack.
+1.3 THE `dagster/pyproject.toml` SHALL include the same development tools as `data_ingestion/` and `semantic_layer_server/`: ruff, ty, taskipy, pytest, pytest-cov, and common-py
 
-1.4 THE Dagster web UI SHALL be accessible on a host-mapped port (e.g., `3000:3000`) once the service is healthy.
+1.4 THE orchestration service SHALL be added to `docker-compose.yaml` as a new service named `dagster`
 
-1.5 THE system SHALL build the Dagster service from a Dockerfile located in a new `dagster/` directory at the repository
-root.
+1.5 WHEN `docker compose up --build` is executed, THEN THE `dagster` service SHALL start after `flyway-init` completes successfully
 
-1.6 THE Dagster service SHALL remain running continuously (not exit after a single execution) to serve the web UI and
-respond to user-triggered materializations.
+1.6 THE `dagster` service SHALL expose the Dagster web UI on port 3000
 
-### Requirement 2: Asset Definition for Data Ingestion
+1.7 THE `dagster` service SHALL connect to the `postgres` service using the same `DB_*` environment variables as other services
 
-**User Story:**
-As a developer, I want data ingestion scripts wrapped as Dagster assets so that I can manually trigger data loads and
-track their execution status.
+### Requirement 2: Dagster Metadata Storage
 
-#### Acceptance Criteria
-
-2.1 THE system SHALL define Dagster assets that wrap the existing data ingestion fetch scripts (`fetch_continents`,
-`fetch_countries`, `fetch_airports`) from the `data_ingestion` package.
-
-2.2 WHEN a data ingestion asset is materialized, THE system SHALL execute the corresponding fetch script and load data
-into the bronze layer tables (`brnz.continent`, `brnz.country`, `brnz.airport`).
-
-2.3 THE system SHALL use the `data_ingestion_user` database role (read-write access to `brnz` schema only) when
-executing data ingestion assets, consistent with the existing role-based access control model.
-
-2.4 THE data ingestion assets SHALL NOT execute automatically on Dagster service startup or on a schedule.
-
-2.5 THE system SHALL preserve the existing `data_ingestion` Python code without modification, importing it as a library
-dependency within the Dagster project.
-
-### Requirement 3: Asset Definition for dbt Models
-
-**User Story:**
-As a developer, I want dbt models exposed as Dagster assets so that I can manually trigger transformations and visualize
-dependencies between bronze, silver, and gold layers.
+**User Story:** As a data engineer, I want Dagster's run history and metadata stored in Postgres so that pipeline execution history persists across container restarts.
 
 #### Acceptance Criteria
 
-3.1 THE system SHALL integrate the existing dbt project located at `dbt/` into Dagster using Dagster's dbt integration
-library.
+2.1 THE orchestration service SHALL store Dagster run history, logs, and metadata in the `postgres` database
 
-3.2 THE system SHALL automatically discover dbt models and expose each as a Dagster asset with a name derived from the
-dbt model name (e.g., `dbt_model_slvr_l1_continent`).
+2.2 THE orchestration service SHALL use a dedicated schema named `dagster` for its metadata storage
 
-3.3 THE system SHALL infer asset dependencies from dbt model dependencies such that upstream models must materialize
-successfully before downstream models can run.
+2.3 THE `dagster` schema SHALL be created by a new Flyway migration in `flyway/init/`
 
-3.4 WHEN a dbt asset is materialized, THE system SHALL execute the corresponding `dbt run` command for that model
-against the Postgres database.
+2.4 THE Dagster metadata schema SHALL be created after the existing schemas (`brnz`, `slvr_l1`, `slvr_l2`, `gold`) in the migration sequence
 
-3.5 THE system SHALL use the `dbt_user` database role (read-only access to `brnz`, read-write access to `slvr_l1`,
-`slvr_l2`, `gold`) when executing dbt assets, consistent with the existing role-based access control model.
+2.5 THE orchestration service SHALL use a dedicated database role `dagster_user` with read-write access to the `dagster` schema
 
-3.6 THE dbt assets SHALL NOT execute automatically on Dagster service startup or on a schedule.
+2.6 THE `dagster_user` role SHALL be created by Flyway migration alongside the `dagster` schema
 
-### Requirement 4: Manual Execution Workflow
+### Requirement 3: Data Ingestion Orchestration
 
-**User Story:**
-As a user, I want to start the Docker Compose stack without automatically running data pipelines so that I can control
-when data loads occur and avoid redundant execution when data already exists.
+**User Story:** As a data engineer, I want Dagster to orchestrate the data ingestion fetchers so that I can manually trigger and monitor bronze layer population.
 
 #### Acceptance Criteria
 
-4.1 WHEN the user runs `docker compose up --build`, THE system SHALL start all services (Postgres, Flyway, Dagster,
-semantic layer server) without executing data ingestion scripts or dbt models.
+3.1 THE orchestration service SHALL define Dagster assets for each data fetcher: `fetch_continents`, `fetch_countries`, and `fetch_airports`
 
-4.2 THE system SHALL remove or disable the standalone `data-ingestion` and `dbt` service definitions from
-`docker-compose.yaml` to prevent automatic execution on startup.
+3.2 THE `fetch_countries` asset SHALL declare a dependency on the `fetch_continents` asset
 
-4.3 THE Dagster web UI SHALL display all defined assets (data ingestion and dbt models) in an unmaterialized state on
-first startup.
+3.3 THE `fetch_airports` asset SHALL declare a dependency on the `fetch_countries` asset
 
-4.4 THE user SHALL trigger asset materialization manually through the Dagster web UI by selecting one or more assets and
-clicking a "Materialize" or equivalent action button.
+3.4 WHEN a data fetcher asset is materialized, THEN THE orchestration service SHALL execute the corresponding Python fetcher script from `data_ingestion/src/data_ingestion/fetchers/`
 
-4.5 WHEN the user materializes an asset with upstream dependencies, THE system SHALL automatically materialize upstream
-assets first if they are not already up-to-date.
+3.5 WHEN a data fetcher asset execution fails, THEN THE orchestration service SHALL mark the asset as failed and halt downstream asset execution
 
-### Requirement 5: Asset Dependency and Lineage
+3.6 THE orchestration service SHALL allow failed data fetcher assets to be re-run from the Dagster UI
 
-**User Story:**
-As a developer, I want Dagster to understand and enforce dependencies between ingestion scripts and dbt models so that
-transformations only run after their source data is available.
+3.7 THE data fetcher assets SHALL use the `data_ingestion_user` database role when connecting to Postgres
+
+### Requirement 4: dbt Model Orchestration
+
+**User Story:** As a data engineer, I want Dagster to orchestrate dbt model execution so that I can manually trigger and monitor silver and gold layer transformations.
 
 #### Acceptance Criteria
 
-5.1 THE system SHALL define dependencies such that dbt assets reading from bronze tables depend on the corresponding
-data ingestion assets (e.g., `dbt_model_slvr_l1_continent` depends on `bronze_continent`).
+4.1 THE orchestration service SHALL leverage Dagster's built-in dbt integration to define assets for dbt models
 
-5.2 THE system SHALL define dependencies such that dbt models in silver layers depend on models in bronze or prior
-silver layers according to the dbt project's model DAG.
+4.2 THE orchestration service SHALL discover dbt models from the `dbt/` project directory
 
-5.3 THE system SHALL define dependencies such that dbt models in the gold layer depend on models in the `slvr_l2` layer.
+4.3 THE dbt assets SHALL declare dependencies on the data fetcher assets (`fetch_continents`, `fetch_countries`, `fetch_airports`)
 
-5.4 THE Dagster web UI SHALL display a visual asset graph showing all dependencies between data ingestion assets, silver
-layer assets, and gold layer assets.
+4.4 THE orchestration service SHALL respect the dependency graph defined in the dbt project's `ref()` and `source()` functions
 
-5.5 WHEN a user attempts to materialize a downstream asset, THE system SHALL prevent execution if upstream dependencies
-have not been successfully materialized.
+4.5 WHEN a dbt asset is materialized, THEN THE orchestration service SHALL execute the corresponding dbt model using `dbt run`
 
-### Requirement 6: Database Connection and Role Configuration
+4.6 THE orchestration service SHALL support dbt's incremental model capabilities for models configured with `materialized='incremental'`
 
-**User Story:**
-As a developer, I want Dagster to use the least-privilege database roles established by Flyway migrations so that the
-orchestration layer respects the existing security model.
+4.7 THE dbt assets SHALL use the `dbt_user` database role when connecting to Postgres
 
-#### Acceptance Criteria
+4.8 WHEN a dbt model execution fails, THEN THE orchestration service SHALL mark the asset as failed and halt downstream asset execution
 
-6.1 THE system SHALL configure data ingestion assets to connect to Postgres as the `data_ingestion_user` role with
-read-write access to the `brnz` schema only.
+### Requirement 5: Docker Compose Workflow Changes
 
-6.2 THE system SHALL configure dbt assets to connect to Postgres as the `dbt_user` role with read-only access to `brnz`
-and read-write access to `slvr_l1`, `slvr_l2`, and `gold` schemas.
-
-6.3 THE system SHALL pass database connection parameters (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`) to
-Dagster via environment variables in `docker-compose.yaml`.
-
-6.4 THE system SHALL allow overriding the database user and password for Dagster via environment variables to support
-administrative or debugging workflows.
-
-### Requirement 7: Observability and Logging
-
-**User Story:**
-As a user, I want to see execution logs and status for each asset materialization so that I can debug failures and
-understand what transformations have run.
+**User Story:** As a developer, I want `docker compose up --build` to initialize services without automatically running data pipelines so that I can control pipeline execution through the Dagster UI.
 
 #### Acceptance Criteria
 
-7.1 THE Dagster web UI SHALL display the execution status (not started, in progress, succeeded, failed) for each asset.
+5.1 WHEN `docker compose up --build` is executed, THEN THE `postgres` service SHALL start and pass health checks
 
-7.2 WHEN an asset materialization completes, THE system SHALL capture and display stdout and stderr logs from the
-ingestion script or dbt command in the Dagster UI.
+5.2 WHEN the `postgres` service is healthy, THEN THE `flyway-init` service SHALL run all migrations including the new `dagster` schema migration
 
-7.3 WHEN an asset materialization fails, THE system SHALL display the error message and stack trace in the Dagster UI.
+5.3 WHEN `flyway-init` completes successfully, THEN THE `dagster` service SHALL start
 
-7.4 THE Dagster UI SHALL provide a historical view of past materializations, including timestamps, duration, and
-success/failure status.
+5.4 WHEN `flyway-init` completes successfully, THEN THE `semantic_layer_server` service SHALL start
 
-7.5 THE system SHALL persist execution history in Dagster's internal storage (e.g., SQLite or Postgres metadata
-database) so that history survives service restarts.
+5.5 THE `data-ingestion` service SHALL be removed from `docker-compose.yaml` or reconfigured to not run automatically on startup
 
-### Requirement 8: Documentation and Developer Guidance
+5.6 THE `dbt` service SHALL be removed from `docker-compose.yaml` or reconfigured to not run automatically on startup
 
-**User Story:**
-As a developer, I want updated documentation that explains how to use Dagster within the project so that I can onboard
-new contributors and understand the orchestration workflow.
+5.7 THE `docker-compose.yaml` file SHALL continue to define `DB_*` environment variables accessible to the `dagster` service
+
+5.8 WHEN the Dagster web UI is accessed at `http://localhost:3000`, THEN THE user SHALL see the pipeline structure with data fetcher and dbt assets
+
+### Requirement 6: dbt Documentation Service
+
+**User Story:** As a data engineer, I want dbt docs available via a web service so that I can browse model documentation and lineage alongside the Dagster UI.
 
 #### Acceptance Criteria
 
-8.1 THE system SHALL update the repository-root `AGENTS.md` to document the addition of the Dagster service, including
-its purpose, startup order, and manual execution model.
+6.1 THE docker-compose stack SHALL include a new service named `dbt-docs`
 
-8.2 THE system SHALL create a `dagster/AGENTS.md` file that explains the Dagster project structure, how to define new
-assets, and how to trigger materializations locally.
+6.2 THE `dbt-docs` service SHALL serve the dbt documentation web interface
 
-8.3 THE system SHALL update `docker-compose.yaml` with inline comments explaining the Dagster service configuration and
-its dependencies.
+6.3 THE `dbt-docs` service SHALL start after `flyway-init` completes successfully
 
-8.4 THE system SHALL update the repository-root `README.md` to include instructions for accessing the Dagster web UI and
-manually running pipelines.
+6.4 THE `dbt-docs` service SHALL expose the dbt documentation on a port accessible from the host machine
 
-8.5 THE system SHALL update `CHANGELOG.md` following the Keep a Changelog format to document the addition of Dagster
-orchestration in the next release version.
+6.5 WHEN the `dbt-docs` service starts, THEN it SHALL run `dbt docs generate` to create the documentation artifacts
+
+6.6 WHEN the `dbt-docs` service starts, THEN it SHALL run `dbt docs serve` to host the documentation web interface
+
+### Requirement 7: Manual Pipeline Execution
+
+**User Story:** As a data engineer, I want to manually execute the complete data pipeline from the Dagster UI so that I can control when data ingestion and transformations occur.
+
+#### Acceptance Criteria
+
+7.1 THE orchestration service SHALL define a Dagster job named `full_pipeline` that includes all data fetcher and dbt assets
+
+7.2 WHEN the `full_pipeline` job is triggered from the Dagster UI, THEN THE orchestration service SHALL execute assets in dependency order: continents → countries → airports → dbt models
+
+7.3 WHEN a job is running, THEN THE Dagster UI SHALL display real-time status for each asset (queued, in progress, succeeded, failed)
+
+7.4 WHEN a job completes, THEN THE Dagster UI SHALL display the total execution time and final status (success, failure, partial success)
+
+7.5 THE Dagster UI SHALL allow users to trigger individual assets or asset subsets independently of the full pipeline job
+
+### Requirement 8: Error Handling and Retries
+
+**User Story:** As a data engineer, I want clear error reporting and retry capabilities so that I can diagnose and recover from pipeline failures.
+
+#### Acceptance Criteria
+
+8.1 WHEN an asset execution fails, THEN THE orchestration service SHALL capture the error message and stack trace
+
+8.2 WHEN an asset execution fails, THEN THE Dagster UI SHALL display the error message and stack trace for that asset
+
+8.3 WHEN an asset fails, THEN THE Dagster UI SHALL allow the user to retry that asset without re-running successful upstream assets
+
+8.4 WHEN an asset is retried and succeeds, THEN THE orchestration service SHALL mark the asset as succeeded and allow downstream assets to execute
+
+8.5 THE orchestration service SHALL log all asset execution attempts, including timestamps, duration, and status
+
+### Requirement 9: Future Scheduling Support
+
+**User Story:** As a data engineer, I want the orchestration service designed to support scheduled pipeline runs in the future so that the system can grow from manual to automated execution.
+
+#### Acceptance Criteria
+
+9.1 THE `dagster/` sub-project structure SHALL support adding Dagster schedules and sensors without requiring significant refactoring
+
+9.2 THE `dagster/README.md` file SHALL document how to add schedules for automatic pipeline execution
+
+9.3 THE orchestration service configuration SHALL not prevent or inhibit the addition of schedules in future development
+
+### Requirement 10: Repository-Level Documentation Updates
+
+**User Story:** As a developer, I want repository documentation updated to reflect the new orchestration architecture so that the project remains maintainable.
+
+#### Acceptance Criteria
+
+10.1 THE repository root `AGENTS.md` file SHALL be updated to document the `dagster/` sub-project and its role in the service topology
+
+10.2 THE repository root `AGENTS.md` file SHALL document the new startup sequence with Dagster replacing direct data-ingestion and dbt service execution
+
+10.3 THE repository root `README.md` file SHALL be updated with instructions for accessing the Dagster UI and manually triggering pipeline runs
+
+10.4 THE repository root `CHANGELOG.md` file SHALL be updated with an entry describing the addition of Dagster orchestration
+
+10.5 THE repository root `VERSION` file SHALL be incremented following semantic versioning conventions
