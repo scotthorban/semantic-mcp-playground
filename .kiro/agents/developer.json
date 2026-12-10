@@ -8,6 +8,7 @@
     "file://.kiro/specs/*",
     "file://data_ingestion/AGENTS.md",
     "file://dbt/AGENTS.md",
+    "file://dagster/AGENTS.md",
     "file://flyway/AGENTS.md",
     "file://semantic_layer_server/AGENTS.md",
     "skill://.kiro/skills/**/SKILL.md"
@@ -58,6 +59,8 @@
           "data_ingestion/src/**/*.py",
           "data_ingestion/tests/**/*.py",
           "data_ingestion/src/**/*.rq",
+          "dagster/src/**/*.py",
+          "dagster/tests/**/*.py",
           "/src/**/*.py",
           "/tests/**/*.py",
           "/*.yaml",
