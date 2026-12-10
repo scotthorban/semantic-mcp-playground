@@ -10,11 +10,11 @@ RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
 # Copy all necessary files for uv sync
 COPY README.md pyproject.toml uv.lock ./
 
-# Sync dependencies (excluding dev dependencies)
-RUN uv sync --frozen --no-dev
+# Copy source code (needed for package installation)
+COPY src ./src
 
-# Copy source code
-COPY . .
+# Sync dependencies and install the package (excluding dev dependencies)
+RUN uv sync --frozen --no-dev
 
 # Stage 2: Runtime - minimal image with built venv
 FROM ghcr.io/astral-sh/uv:python3.14-bookworm-slim
