@@ -14,7 +14,7 @@ from sqlalchemy import Engine, TextClause, create_engine, text
 from sqlalchemy.exc import DBAPIError, OperationalError
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
-from semantic_query.config import DbSettings
+from semantic_layer.config import DbSettings
 
 # Connection pool configuration tuned for read-only MCP server workload
 POOL_SIZE = 5

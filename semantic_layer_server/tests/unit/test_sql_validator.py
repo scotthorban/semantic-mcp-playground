@@ -2,7 +2,7 @@
 
 from hypothesis import given, strategies as st
 
-from semantic_query.sql_validator import ValidationResult, validate_sql
+from semantic_layer.sql_validator import ValidationResult, validate_sql
 
 
 class TestValidSelectStatements:

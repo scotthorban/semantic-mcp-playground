@@ -24,14 +24,14 @@ from fastmcp import FastMCP
 from sqlalchemy import Engine
 from sqlalchemy.exc import DBAPIError
 
-from semantic_query.config import DbSettings, SemanticLayerSettings
-from semantic_query.db import create_query_engine, execute_readonly_query
-from semantic_query.semantic_layer import (
+from semantic_layer.config import DbSettings, SemanticLayerSettings
+from semantic_layer.db import create_query_engine, execute_readonly_query
+from semantic_layer.semantic_layer import (
     SemanticLayer,
     load_semantic_layer,
     validate_relationships,
 )
-from semantic_query.sql_validator import validate_sql
+from semantic_layer.sql_validator import validate_sql
 
 logger = logging.getLogger(__name__)
 

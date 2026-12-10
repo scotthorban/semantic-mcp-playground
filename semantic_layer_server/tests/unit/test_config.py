@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from semantic_query.config import DbSettings, SemanticLayerSettings
+from semantic_layer.config import DbSettings, SemanticLayerSettings
 
 
 class TestDbSettings:

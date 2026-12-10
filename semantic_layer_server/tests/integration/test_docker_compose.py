@@ -48,14 +48,14 @@ def test_mcp_service_starts_after_flyway_init() -> None:
 
     # Verify  container was created
     result = subprocess.run(
-        ["docker", "ps", "-a", "--filter", "name=semantic_query_server_container", "--format", "{{.Names}}"],
+        ["docker", "ps", "-a", "--filter", "name=semantic_layer_server_container", "--format", "{{.Names}}"],
         capture_output=True,
         text=True,
         timeout=10,
         check=False,
     )
 
-    assert "semantic_query_server_container" in result.stdout
+    assert "semantic_layer_server_container" in result.stdout
 
 
 @pytest.mark.integration
@@ -79,7 +79,7 @@ def test_mcp_service_logs_successful_startup(tmp_path) -> None:
         for _ in range(60):
             # Check if container is running
             result = subprocess.run(
-                ["docker", "ps", "--filter", "name=semantic_query_server_container", "--format", "{{.Status}}"],
+                ["docker", "ps", "--filter", "name=semantic_layer_server_container", "--format", "{{.Status}}"],
                 capture_output=True,
                 text=True,
                 timeout=10,

@@ -9,7 +9,7 @@ import pytest
 import yaml
 from sqlalchemy import Engine, create_engine, text
 
-from semantic_query.server import (
+from semantic_layer.server import (
     _initialize_server,
     _shutdown_server,
     execute_sql,
@@ -127,10 +127,10 @@ class TestServerInitialization:
         monkeypatch.setenv("DB_DATABASE", "test_db")
 
         # Import module to access global state
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         # Mock create_query_engine to return test database
-        with patch("semantic_query.server.create_query_engine", return_value=test_database_engine):
+        with patch("semantic_layer.server.create_query_engine", return_value=test_database_engine):
             _initialize_server()
 
             # Verify global state was set
@@ -165,7 +165,7 @@ class TestServerInitialization:
         monkeypatch.setenv("SEMANTIC_LAYER_PATH", str(temp_semantic_layer_file))
 
         # Mock create_query_engine to raise exception
-        with patch("semantic_query.server.create_query_engine", side_effect=Exception("Connection refused")):
+        with patch("semantic_layer.server.create_query_engine", side_effect=Exception("Connection refused")):
             with pytest.raises(SystemExit) as exc_info:
                 _initialize_server()
 
@@ -177,7 +177,7 @@ class TestServerInitialization:
     ) -> None:
         """Test server shutdown disposes of database engine."""
         # Set global engine
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         server_module._engine = test_database_engine
 
@@ -205,11 +205,11 @@ class TestExecuteSqlTool:
     ) -> None:
         """Test execute_sql with valid SQL returns results."""
         # Setup global state
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         monkeypatch.setenv("SEMANTIC_LAYER_PATH", str(temp_semantic_layer_file))
 
-        with patch("semantic_query.server.create_query_engine", return_value=test_database_engine):
+        with patch("semantic_layer.server.create_query_engine", return_value=test_database_engine):
             _initialize_server()
 
             # Execute query
@@ -239,11 +239,11 @@ class TestExecuteSqlTool:
     ) -> None:
         """Test execute_sql rejects SQL with forbidden DDL keywords."""
         # Setup global state
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         monkeypatch.setenv("SEMANTIC_LAYER_PATH", str(temp_semantic_layer_file))
 
-        with patch("semantic_query.server.create_query_engine", return_value=test_database_engine):
+        with patch("semantic_layer.server.create_query_engine", return_value=test_database_engine):
             _initialize_server()
 
             # Execute query
@@ -272,11 +272,11 @@ class TestExecuteSqlTool:
     ) -> None:
         """Test execute_sql rejects SQL with forbidden DML keywords."""
         # Setup global state
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         monkeypatch.setenv("SEMANTIC_LAYER_PATH", str(temp_semantic_layer_file))
 
-        with patch("semantic_query.server.create_query_engine", return_value=test_database_engine):
+        with patch("semantic_layer.server.create_query_engine", return_value=test_database_engine):
             _initialize_server()
 
             # Execute query
@@ -303,11 +303,11 @@ class TestExecuteSqlTool:
     ) -> None:
         """Test execute_sql rejects SQL with multiple statements."""
         # Setup global state
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         monkeypatch.setenv("SEMANTIC_LAYER_PATH", str(temp_semantic_layer_file))
 
-        with patch("semantic_query.server.create_query_engine", return_value=test_database_engine):
+        with patch("semantic_layer.server.create_query_engine", return_value=test_database_engine):
             _initialize_server()
 
             # Execute query
@@ -330,11 +330,11 @@ class TestExecuteSqlTool:
     ) -> None:
         """Test execute_sql handles database execution errors gracefully."""
         # Setup global state
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         monkeypatch.setenv("SEMANTIC_LAYER_PATH", str(temp_semantic_layer_file))
 
-        with patch("semantic_query.server.create_query_engine", return_value=test_database_engine):
+        with patch("semantic_layer.server.create_query_engine", return_value=test_database_engine):
             _initialize_server()
 
             # Execute query for non-existent table
@@ -352,7 +352,7 @@ class TestExecuteSqlTool:
     def test_execute_sql_before_initialization(self) -> None:
         """Test execute_sql returns error when server is not initialized."""
         # Ensure global state is None
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         server_module._semantic_layer = None
         server_module._engine = None
@@ -370,11 +370,11 @@ class TestExecuteSqlTool:
     ) -> None:
         """Test execute_sql returns all rows for SELECT query."""
         # Setup global state
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         monkeypatch.setenv("SEMANTIC_LAYER_PATH", str(temp_semantic_layer_file))
 
-        with patch("semantic_query.server.create_query_engine", return_value=test_database_engine):
+        with patch("semantic_layer.server.create_query_engine", return_value=test_database_engine):
             _initialize_server()
 
             # Execute query
@@ -409,11 +409,11 @@ class TestGetSchemaTool:
     ) -> None:
         """Test get_schema returns semantic layer as JSON-serializable dictionary."""
         # Setup global state
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         monkeypatch.setenv("SEMANTIC_LAYER_PATH", str(temp_semantic_layer_file))
 
-        with patch("semantic_query.server.create_query_engine", return_value=test_database_engine):
+        with patch("semantic_layer.server.create_query_engine", return_value=test_database_engine):
             _initialize_server()
 
             # Get schema
@@ -455,7 +455,7 @@ class TestGetSchemaTool:
     def test_get_schema_before_initialization(self) -> None:
         """Test get_schema returns error when server is not initialized."""
         # Ensure global state is None
-        import semantic_query.server as server_module
+        import semantic_layer.server as server_module
 
         server_module._semantic_layer = None
 

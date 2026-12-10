@@ -8,7 +8,7 @@ import yaml
 from hypothesis import given, settings, strategies as st
 from pydantic import ValidationError
 
-from semantic_query.semantic_layer import (
+from semantic_layer.semantic_layer import (
     ColumnDef,
     EntityDef,
     MeasureDef,

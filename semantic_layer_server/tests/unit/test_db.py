@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import Row
 from sqlalchemy.exc import DBAPIError, OperationalError
 
-from semantic_query.config import DbSettings
-from semantic_query.db import MAX_OVERFLOW, POOL_RECYCLE_SECONDS, POOL_SIZE, create_query_engine, execute_readonly_query
+from semantic_layer.config import DbSettings
+from semantic_layer.db import MAX_OVERFLOW, POOL_RECYCLE_SECONDS, POOL_SIZE, create_query_engine, execute_readonly_query
 
 
 @pytest.fixture
@@ -33,11 +33,11 @@ class TestCreateQueryEngine:
 
     def test_creates_engine_with_default_settings(self) -> None:
         """Test engine creation uses DbSettings from environment if no settings provided."""
-        with patch("semantic_query.db.create_engine") as mock_create_engine:
+        with patch("semantic_layer.db.create_engine") as mock_create_engine:
             mock_engine = Mock()
             mock_create_engine.return_value = mock_engine
 
-            with patch("semantic_query.db.DbSettings") as mock_settings_class:
+            with patch("semantic_layer.db.DbSettings") as mock_settings_class:
                 mock_settings = Mock()
                 mock_settings.sqlalchemy_url = "postgresql+psycopg://test:test@localhost:5432/testdb"
                 mock_settings_class.return_value = mock_settings
@@ -56,7 +56,7 @@ class TestCreateQueryEngine:
 
     def test_creates_engine_with_custom_settings(self, custom_db_settings: DbSettings) -> None:
         """Test engine creation uses provided DbSettings instance."""
-        with patch("semantic_query.db.create_engine") as mock_create_engine:
+        with patch("semantic_layer.db.create_engine") as mock_create_engine:
             mock_engine = Mock()
             mock_create_engine.return_value = mock_engine
 
@@ -77,7 +77,7 @@ class TestCreateQueryEngine:
 
     def test_connection_pool_configuration_values(self, db_settings: DbSettings) -> None:
         """Test connection pool is configured with correct values."""
-        with patch("semantic_query.db.create_engine") as mock_create_engine:
+        with patch("semantic_layer.db.create_engine") as mock_create_engine:
             mock_engine = Mock()
             mock_create_engine.return_value = mock_engine
 
@@ -91,7 +91,7 @@ class TestCreateQueryEngine:
 
     def test_retries_on_operational_error(self, db_settings: DbSettings) -> None:
         """Test connection creation retries on OperationalError."""
-        with patch("semantic_query.db.create_engine") as mock_create_engine:
+        with patch("semantic_layer.db.create_engine") as mock_create_engine:
             mock_engine = Mock()
             # Fail twice, then succeed
             mock_create_engine.side_effect = [
@@ -107,7 +107,7 @@ class TestCreateQueryEngine:
 
     def test_retries_on_dbapi_error(self, db_settings: DbSettings) -> None:
         """Test connection creation retries on DBAPIError."""
-        with patch("semantic_query.db.create_engine") as mock_create_engine:
+        with patch("semantic_layer.db.create_engine") as mock_create_engine:
             mock_engine = Mock()
             # Fail once, then succeed
             mock_create_engine.side_effect = [
@@ -123,7 +123,7 @@ class TestCreateQueryEngine:
     def test_raises_after_max_retries(self, db_settings: DbSettings) -> None:
         """Test connection creation raises exception after exhausting retries."""
 
-        with patch("semantic_query.db.create_engine") as mock_create_engine:
+        with patch("semantic_layer.db.create_engine") as mock_create_engine:
             # Fail on all 3 attempts
             mock_create_engine.side_effect = OperationalError(
                 statement="",
@@ -223,7 +223,7 @@ class TestExecuteReadonlyQuery:
         mock_result.__iter__ = Mock(return_value=iter([]))
         mock_connection.execute.return_value = mock_result
 
-        with patch("semantic_query.db.text") as mock_text:
+        with patch("semantic_layer.db.text") as mock_text:
             mock_text_clause = Mock()
             mock_text.return_value = mock_text_clause
 

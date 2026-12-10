@@ -41,4 +41,4 @@ USER app
 WORKDIR /app
 
 # Default command runs the FastMCP server
-CMD ["python", "-m", "semantic_query.server"]
+CMD ["python", "-m", "semantic_layer.server"]

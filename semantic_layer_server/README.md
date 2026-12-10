@@ -56,7 +56,7 @@ database connection and semantic layer definition.
 
 ```shell
 # Start the MCP server
-uv run python -m semantic_query.server
+uv run python -m semantic_layer.server
 ```
 
 #### Docker Compose

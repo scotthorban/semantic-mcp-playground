@@ -237,7 +237,7 @@
           "uv run dbt docs*",
           "python -m pytest*",
           "pytest*",
-          "uv run python -m semantic_query*"
+          "uv run python -m semantic_layer*"
         ],
         "effect": "allow",
         "comment": "Testing and linting commands, excluding production targets"
