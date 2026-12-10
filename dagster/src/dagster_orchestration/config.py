@@ -4,6 +4,8 @@ This module provides Pydantic settings classes for environment-driven configurat
 of database connections, Dagster storage, data ingestion, and dbt execution.
 """
 
+import os
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -78,15 +80,22 @@ class DataIngestionSettings(BaseSettings):
         """Build environment variable dictionary for subprocess execution.
 
         Returns:
-            Dictionary with DB_* environment variables for data_ingestion package
+            Dictionary with DB_* environment variables for data_ingestion package,
+            plus PYTHONPATH from current environment to ensure data_ingestion module
+            can be imported when mounted as a volume
         """
-        return {
+        env = {
             "DB_HOST": self.host,
             "DB_PORT": str(self.port),
             "DB_USER": self.user,
             "DB_PASSWORD": self.password,
             "DB_DATABASE": self.database,
         }
+        # Inherit PYTHONPATH from current environment if set
+        # (required for data_ingestion module resolution from volume mount)
+        if "PYTHONPATH" in os.environ:
+            env["PYTHONPATH"] = os.environ["PYTHONPATH"]
+        return env
 
 
 class DbtSettings(BaseSettings):
