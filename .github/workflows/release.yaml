@@ -12,13 +12,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tests:
-    name: Tests
+  data-ingestion-tests:
+    name: Data Ingestion Tests
     uses: ./.github/workflows/data-ingestion-tests.yaml
+
+  semantic_layer_server-tests:
+    name: Semantic Layer Server Tests
+    uses: ./.github/workflows/semantic_layer_server-tests.yaml
 
   release:
     name: Create tag and release
-    needs: tests
+    needs: [data-ingestion-tests, semantic_layer_server-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository

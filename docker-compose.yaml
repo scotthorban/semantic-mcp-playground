@@ -73,3 +73,19 @@ services:
     depends_on:
       dbt:
         condition: service_completed_successfully
+
+  semantic_layer_server:
+    build: ./semantic_layer_server
+    container_name: semantic_layer_server_container
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=mcp_user
+      - DB_PASSWORD=mcp_user
+      - DB_DATABASE=postgres
+      - SEMANTIC_LAYER_PATH=semantic_layer.yaml
+    depends_on:
+      dbt:
+        condition: service_completed_successfully

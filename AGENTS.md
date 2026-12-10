@@ -6,10 +6,11 @@ Instructions for AI assistants working in this repository. For human-oriented do
 
 A fully local, Docker-Compose-managed data pipeline exploring how scraping, orchestration, data
 modelling, semantic layers, and MCP servers fit together. Currently implemented: a Postgres
-database with a Flyway-managed medallion schema, and a `data_ingestion` Python package that
-fetches reference data from Wikidata into the bronze layer, and a `dbt` project that declares the
-bronze tables as sources and transforms them into the `slvr_l1` silver layer (transformations into
-`slvr_l2`/`gold` are still to come).
+database with a Flyway-managed medallion schema, a `data_ingestion` Python package that fetches
+reference data from Wikidata into the bronze layer, a `dbt` project that transforms bronze data
+through silver layers (`slvr_l1`, `slvr_l2`) into the gold layer, and a ``
+FastMCP-based service that accepts natural language questions about the gold layer and returns
+query results.
 
 ## Repository layout
 
@@ -18,8 +19,13 @@ bronze tables as sources and transforms them into the `slvr_l1` silver layer (tr
 - `flyway/` — SQL schema migrations for the Postgres database. See `flyway/AGENTS.md`.
 - `data_ingestion/` — Python package that fetches data from external sources (currently Wikidata
   via SPARQL) and loads it into the bronze layer. See `data_ingestion/AGENTS.md`.
-- `dbt/` — dbt project that reads the bronze layer and transforms it into the silver (`slvr_l1`)
-  layer, with `slvr_l2`/`gold` still to come. See `dbt/AGENTS.md`.
+- `dbt/` — dbt project that reads the bronze layer and transforms it into the silver (`slvr_l1`,
+  `slvr_l2`) and gold layers. See `dbt/AGENTS.md`.
+- `semantic_layer_server/` — FastMCP-based Model Context Protocol server that validates and executes
+  SQL queries against the gold layer. MCP clients use their own LLM to generate SQL based on the
+  semantic layer context provided by the server, then submit it for validation and execution. The
+  server validates queries for safety (no DDL, no data modification, single SELECT only) and
+  executes read-only queries against the gold schema. See `semantic_layer_server/AGENTS.md`.
 - `VERSION` — the single repo-level version number (`MAJOR.MINOR.PATCH`, no prefix). It is the
   source of truth for Git tags and GitHub releases. See Versioning under Cross-cutting conventions.
 - `CHANGELOG.md` — Keep a Changelog format, semantic versioning. Update when making
@@ -27,16 +33,18 @@ bronze tables as sources and transforms them into the `slvr_l1` silver layer (tr
 - `.github/pull_request_template.md` — PR checklist: tests added, `VERSION` incremented,
   `CHANGELOG.md` updated. Treat these as required steps when opening a PR, not optional boilerplate.
 - `.github/workflows/` — `data-ingestion-tests.yaml` runs `uv run task tests` for `data_ingestion/` on pull
-  requests, and `release.yaml` calls it on pushes to `main`. `version-check.yaml` fails pull
-  requests to `main` that do not increment `VERSION`. `release.yaml` creates the `v<VERSION>` tag
-  and GitHub release after the tests pass, unless that release already exists.
+  requests, and `release.yaml` calls it on pushes to `main`. `semantic_layer_server-tests.yaml` runs
+  `uv run task tests` for `semantic_layer_server/` on pull requests, and `release.yaml` calls it on pushes to
+  `main`. `version-check.yaml` fails pull requests to `main` that do not increment `VERSION`.
+  `release.yaml` creates the `v<VERSION>` tag and GitHub release after the tests pass, unless that
+  release already exists.
 - `.idea/` — JetBrains IDE project files. Not relevant to behavior; do not edit as part of feature work.
-- There is no top-level `pyproject.toml`; `data_ingestion` and `dbt` are separate Python
-  sub-projects that each own their packaging/tooling config. Do not add shared root-level Python
-  config.
-- CI runs only the `data_ingestion` test task and the version checks. There are no lint, build,
-  or deploy workflows outside that task, and none for `dbt`, so check those locally (see
-  `data_ingestion/AGENTS.md` and `dbt/AGENTS.md`).
+- There is no top-level `pyproject.toml`; `data_ingestion`, `dbt`, and `semantic_layer_server` are
+  separate Python sub-projects that each own their packaging/tooling config. Do not add shared
+  root-level Python config.
+- CI runs the `data_ingestion` and `semantic_layer_server` test tasks and the version checks. There are no
+  lint, build, or deploy workflows outside those tasks, and none for `dbt`, so check those locally (see
+  `data_ingestion/AGENTS.md`, `semantic_layer_server/AGENTS.md`, and `dbt/AGENTS.md`).
 
 ## Service topology (docker-compose.yaml)
 
@@ -46,12 +54,16 @@ Startup order, enforced via `depends_on`:
    via `pg_isready`.
 2. `flyway-init` — runs once `postgres` is healthy. Applies every migration in `flyway/init/`
    against the `postgres` database using `flyway/init/flyway.toml`. Must complete successfully
-   before `data-ingestion` starts.
+   before `data-ingestion`, `dbt`, and `` start.
 3. `data-ingestion` — built from `data_ingestion/Dockerfile`, runs `fetch-all` once
    `flyway-init` has completed successfully. Connects to the `postgres` service using `DB_*`
    env vars set in the compose file.
 4. `dbt` — built from `dbt/Dockerfile`, runs `dbt build` once both `flyway-init` and
    `data-ingestion` have completed successfully, using the same `DB_*` env vars.
+5. `semantic_layer_server` — built from `semantic_layer_server/Dockerfile`, starts the FastMCP
+   server once `flyway-init` has completed successfully. Runs as the `mcp_user` database role with
+   read-only access to the gold schema. MCP clients use their own LLM to generate SQL based on the
+   semantic layer context. Exposed on port `8000`.
 
 When adding a new service that reads or writes the database, depend on `flyway-init` completing
 successfully, not just on `postgres` being healthy, otherwise it may race the schema migrations.
@@ -59,15 +71,16 @@ successfully, not just on `postgres` being healthy, otherwise it may race the sc
 ## Medallion schema
 
 `flyway/init/V01__Create_schemas.sql` creates four schemas: `brnz` (bronze/raw), `slvr_l1`,
-`slvr_l2` (silver), and `gold`. `brnz` is populated by `data_ingestion`. `slvr_l1` now has
+`slvr_l2` (silver), and `gold`. `brnz` is populated by `data_ingestion`. `slvr_l1` has
 `continent`, `country` and `airport` tables, created by Flyway (`V07`–`V09`) and populated by dbt
 models under `dbt/models/slvr_l1/` that flatten and type-cast each corresponding bronze table's
-`payload` JSONB (extraction/casting only — further normalization, e.g. splitting WKT coordinates,
-is `slvr_l2` work). `slvr_l2` and `gold` are not yet populated. Flyway creates every table; dbt
-only reads from bronze and silver and writes data into tables Flyway has created. If you add
-transformation logic that reads from `brnz`/`slvr_l1` and writes to `slvr_l1`/`slvr_l2`/`gold`,
-add the corresponding migrations under `flyway/init/` and keep consuming the same naming
-convention.
+`payload` JSONB. `slvr_l2` has deduplicated, normalized entity tables (`continent`, `country`,
+`airport`) and bridge tables (`country_continent`, `continent_name_mapping`). `gold` has the final
+dimensional model (`continent`, `country`, `country_continent`, `airport`) used by the
+`` for natural language queries. Flyway creates every table; dbt only reads
+from bronze and silver and writes data into tables Flyway has created. If you add transformation
+logic that reads from `brnz`/`slvr_l1` and writes to `slvr_l1`/`slvr_l2`/`gold`, add the
+corresponding migrations under `flyway/init/` and keep consuming the same naming convention.
 
 ## Cross-cutting conventions
 

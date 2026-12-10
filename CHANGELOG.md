@@ -5,6 +5,24 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.8.0
+
+- Add `semantic_layer_server` FastMCP-based Model Context Protocol server that validates and executes SQL queries 
+  against the gold-layer dimensional model. MCP clients use their own LLM to generate SQL based on semantic layer 
+  context provided by the server.
+- Implement semantic layer YAML configuration (`semantic_layer.yaml`) describing gold schema entities, columns,
+  relationships, and measures. The semantic layer is loaded at startup and exposed to MCP clients via the `get_schema` 
+  tool.
+- Implement multi-layered SQL validation for client-generated queries: keyword blocking (DDL, forbidden DML, 
+  procedural), statement counting (single SELECT only), and syntactic validation. Invalid SQL is rejected before 
+  execution.
+- Expose two MCP tools: `execute_sql` (validates and executes SQL provided by MCP clients) and `get_schema` (returns 
+  semantic layer as JSON for client LLMs to use when generating SQL).
+- Add `semantic_layer_server` service to `docker-compose.yaml`, running as `mcp_user` database role with read-only
+  access to gold schema, depending on `flyway-init` completion, exposed on port 8000.
+- Implement bring-your-own-LLM (BYOLLM) architecture: server operators do not need to configure or pay for LLM API 
+  access. MCP clients (Kiro, Claude Desktop, etc.) use their own LLM for text-to-SQL translation.
+
 ## 0.7.0
 
 - Add role-based access control with three service-specific database roles (`data_ingestion_user`,
