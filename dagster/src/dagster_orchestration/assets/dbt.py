@@ -10,7 +10,7 @@ to gold layer, respecting dbt's ref() and source() dependencies.
 from pathlib import Path
 
 from dagster import AssetExecutionContext
-from dagster_dbt import DbtCliResource, DbtProject, dbt_assets
+from dagster_dbt import DbtCliResource, dbt_assets
 
 from dagster_orchestration.config import DbtSettings
 
@@ -19,23 +19,15 @@ dbt_settings = DbtSettings()
 
 # Load dbt project from mounted volume
 # The dbt project directory is mounted as read-only in docker-compose
-# Only create DbtProject if directory exists (for testing compatibility)
+# Only create dbt assets if directory exists (for testing compatibility)
 dbt_project_dir = Path(dbt_settings.project_dir)
+manifest_path = dbt_project_dir / "target" / "manifest.json"
 
-if dbt_project_dir.exists():
-    dbt_project = DbtProject(
-        project_dir=dbt_project_dir,
-        target=dbt_settings.target,
-    )
-
-    # Parse dbt manifest to discover models
-    # This generates the manifest.json file that Dagster uses to create assets
-    dbt_project.prepare_if_dev()
+if dbt_project_dir.exists() and manifest_path.exists():
 
     @dbt_assets(
-        manifest=dbt_project.manifest_path,
+        manifest=manifest_path,
         name="dbt_models",
-        group_name="dbt",
     )
     def dbt_project_assets(context: AssetExecutionContext, dbt: DbtCliResource):
         """Execute dbt models, respecting dependency graph and incremental strategies.
@@ -60,6 +52,7 @@ if dbt_project_dir.exists():
         """
         yield from dbt.cli(args=["build"], context=context).stream()
 else:
-    # In test environments where /dbt doesn't exist, define a placeholder
-    # This allows imports to succeed without actual dbt project
+    # In test environments where /dbt doesn't exist or manifest not generated,
+    # define a placeholder. This allows imports to succeed without actual dbt project.
+    # The manifest must be pre-generated (e.g., by running `dbt parse` in the dbt directory).
     dbt_project_assets = None
