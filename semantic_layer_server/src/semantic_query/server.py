@@ -347,9 +347,10 @@ def main() -> None:
     # Initialize server components
     _initialize_server()
 
-    # Run FastMCP server (this blocks until shutdown)
+    # Run FastMCP server with SSE transport for Docker/HTTP (this blocks until shutdown)
+    # Bind to 0.0.0.0 to accept connections from outside the container
     try:
-        mcp.run()
+        mcp.run(transport="sse", host="0.0.0.0", port=8000)  # noqa: S104
     finally:
         _shutdown_server()
 
