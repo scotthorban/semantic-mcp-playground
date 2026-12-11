@@ -22,6 +22,8 @@ class FlatKeyDbtTranslator(DagsterDbtTranslator):
     - brnz sources: ['brnz', 'airport_raw'] -> ['brnz_airport_raw']
     - slvr_l2 models: ['slvr_l2', 'slvr_l2_airport'] -> ['slvr_l2_airport'] (removes duplicate prefix)
     - gold models: ['gold', 'gold_airport'] -> ['gold_airport'] (removes duplicate prefix)
+    
+    Also assigns assets to groups based on their medallion layer for visual organization.
     """
     
     def get_asset_key(self, dbt_resource_props):
@@ -46,6 +48,25 @@ class FlatKeyDbtTranslator(DagsterDbtTranslator):
             return AssetKey([parts[1]])
         
         return AssetKey([flattened])
+    
+    def get_group_name(self, dbt_resource_props):
+        """Assign assets to groups based on their medallion layer."""
+        # Get the asset key to determine the layer
+        asset_key = self.get_asset_key(dbt_resource_props)
+        key_str = str(asset_key.path[0])
+        
+        # Assign to group based on prefix
+        if key_str.startswith("brnz_"):
+            return "bronze"
+        elif key_str.startswith("slvr_l1_"):
+            return "silver_l1"
+        elif key_str.startswith("slvr_l2_"):
+            return "silver_l2"
+        elif key_str.startswith("gold_"):
+            return "gold"
+        
+        # Default to the layer from the original key if present
+        return super().get_group_name(dbt_resource_props)
 
 
 # Load dbt settings from environment
