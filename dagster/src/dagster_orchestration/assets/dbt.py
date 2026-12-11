@@ -50,7 +50,12 @@ if dbt_project_dir.exists() and manifest_path.exists():
         Yields:
             Dagster events from dbt execution (asset materializations, logs, etc.)
         """
-        yield from dbt.cli(args=["build"], context=context).stream()
+        # Use a writable directory for dbt artifacts since /dbt is mounted read-only
+        yield from dbt.cli(
+            args=["build"],
+            context=context,
+            target_path=Path("/tmp/dbt_target"),  # noqa: S108
+        ).stream()
 else:
     # In test environments where /dbt doesn't exist or manifest not generated,
     # define a placeholder. This allows imports to succeed without actual dbt project.

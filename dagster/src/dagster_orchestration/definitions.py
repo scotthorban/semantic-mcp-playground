@@ -22,6 +22,8 @@ dbt_settings = DbtSettings()
 # Only create if directories exist (for testing compatibility)
 dbt_project_dir = Path(dbt_settings.project_dir)
 if dbt_project_dir.exists():
+    # DbtCliResource configured to work with read-only dbt project mount.
+    # The target_path is set in the asset's cli() call, not here.
     dbt_resource = DbtCliResource(
         project_dir=dbt_project_dir,
         profiles_dir=Path(dbt_settings.profiles_dir),
