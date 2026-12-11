@@ -48,6 +48,11 @@ services:
       - DATA_INGESTION_DB_PASSWORD=data_ingestion_user
       - DATA_INGESTION_DB_DATABASE=postgres
       # dbt database settings (for asset execution)
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=dbt_user
+      - DB_PASSWORD=dbt_user
+      - DB_DATABASE=postgres
       - DBT_DB_HOST=postgres
       - DBT_DB_PORT=5432
       - DBT_DB_USER=dbt_user
