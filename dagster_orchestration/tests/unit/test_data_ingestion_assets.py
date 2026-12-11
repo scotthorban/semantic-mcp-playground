@@ -3,7 +3,7 @@
 from unittest.mock import Mock, patch
 
 import pytest
-from dagster import build_asset_context
+from dagster import Output, build_asset_context
 
 from dagster_orchestration.assets.data_ingestion import (
     fetch_airports_asset,
@@ -50,6 +50,7 @@ class TestFetchContinentsAsset:
         assert call_args.kwargs["check"] is False
 
         # Verify output
+        assert isinstance(output, Output)
         assert output.value is None
 
     @patch("dagster_orchestration.assets.data_ingestion.subprocess.run")
@@ -105,6 +106,7 @@ class TestFetchCountriesAsset:
 
         # Verify subprocess called correctly
         mock_run.assert_called_once()
+        assert isinstance(output, Output)
         assert output.value is None
 
     @patch("dagster_orchestration.assets.data_ingestion.subprocess.run")
@@ -160,6 +162,7 @@ class TestFetchAirportsAsset:
 
         # Verify subprocess called correctly
         mock_run.assert_called_once()
+        assert isinstance(output, Output)
         assert output.value is None
 
     @patch("dagster_orchestration.assets.data_ingestion.subprocess.run")

@@ -7,7 +7,9 @@ The dbt models transform bronze layer data through silver (slvr_l1, slvr_l2)
 to gold layer, respecting dbt's ref() and source() dependencies.
 """
 
+from collections.abc import Iterator, Mapping
 from pathlib import Path
+from typing import Any
 
 from dagster import AssetExecutionContext, AssetKey
 from dagster_dbt import DagsterDbtTranslator, DbtCliResource, dbt_assets
@@ -17,54 +19,69 @@ from dagster_orchestration.config import DbtSettings
 
 class FlatKeyDbtTranslator(DagsterDbtTranslator):
     """Custom translator that flattens multi-part asset keys into single-part keys.
-    
+
     This makes asset keys display consistently in the Dagster UI:
     - brnz sources: ['brnz', 'airport_raw'] -> ['brnz_airport_raw']
     - slvr_l2 models: ['slvr_l2', 'slvr_l2_airport'] -> ['slvr_l2_airport'] (removes duplicate prefix)
     - gold models: ['gold', 'gold_airport'] -> ['gold_airport'] (removes duplicate prefix)
-    
+
     Also assigns assets to groups based on their medallion layer for visual organization.
     """
-    
-    def get_asset_key(self, dbt_resource_props):
-        """Generate a flattened asset key from dbt resource properties."""
+
+    def get_asset_key(self, dbt_resource_props: Mapping[str, Any]) -> AssetKey:
+        """Generate a flattened asset key from dbt resource properties.
+
+        Args:
+            dbt_resource_props: dbt resource properties dictionary
+
+        Returns:
+            Flattened AssetKey
+        """
         # Get the default key from the parent class
         default_key = super().get_asset_key(dbt_resource_props)
-        
+
         # If it's a single-part key, return as-is
         if len(default_key.path) == 1:
             return default_key
-        
+
         # For multi-part keys, join them with underscore
         # e.g., ['brnz', 'airport_raw'] -> 'brnz_airport_raw'
         flattened = "_".join(default_key.path)
-        
+
         # Remove duplicate prefixes: 'slvr_l2_slvr_l2_continent' -> 'slvr_l2_continent'
         # Check if the flattened key starts with a doubled prefix
         parts = default_key.path
-        if len(parts) == 2 and parts[1].startswith(f"{parts[0]}_"):
+        expected_parts = 2
+        if len(parts) == expected_parts and parts[1].startswith(f"{parts[0]}_"):
             # The second part already contains the first part as a prefix
             # Use only the second part
             return AssetKey([parts[1]])
-        
+
         return AssetKey([flattened])
-    
-    def get_group_name(self, dbt_resource_props):
-        """Assign assets to groups based on their medallion layer."""
+
+    def get_group_name(self, dbt_resource_props: Mapping[str, Any]) -> str | None:
+        """Assign assets to groups based on their medallion layer.
+
+        Args:
+            dbt_resource_props: dbt resource properties dictionary
+
+        Returns:
+            Group name string or None
+        """
         # Get the asset key to determine the layer
         asset_key = self.get_asset_key(dbt_resource_props)
         key_str = str(asset_key.path[0])
-        
+
         # Assign to group based on prefix
         if key_str.startswith("brnz_"):
             return "bronze"
-        elif key_str.startswith("slvr_l1_"):
+        if key_str.startswith("slvr_l1_"):
             return "silver_l1"
-        elif key_str.startswith("slvr_l2_"):
+        if key_str.startswith("slvr_l2_"):
             return "silver_l2"
-        elif key_str.startswith("gold_"):
+        if key_str.startswith("gold_"):
             return "gold"
-        
+
         # Default to the layer from the original key if present
         return super().get_group_name(dbt_resource_props)
 
@@ -85,7 +102,7 @@ if dbt_project_dir.exists() and manifest_path.exists():
         name="dbt_models",
         dagster_dbt_translator=FlatKeyDbtTranslator(),
     )
-    def dbt_project_assets(context: AssetExecutionContext, dbt: DbtCliResource):
+    def dbt_project_assets(context: AssetExecutionContext, dbt: DbtCliResource) -> Iterator:
         """Execute dbt models, respecting dependency graph and incremental strategies.
 
         This asset represents all dbt models discovered from the dbt project manifest.

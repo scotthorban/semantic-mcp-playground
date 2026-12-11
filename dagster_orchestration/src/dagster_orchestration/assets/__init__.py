@@ -8,8 +8,8 @@ from dagster_orchestration.assets.data_ingestion import (
 from dagster_orchestration.assets.dbt import dbt_project_assets
 
 __all__ = [
+    "dbt_project_assets",
     "fetch_airports_asset",
     "fetch_continents_asset",
     "fetch_countries_asset",
-    "dbt_project_assets",
 ]

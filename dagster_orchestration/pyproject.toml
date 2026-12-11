@@ -60,10 +60,13 @@ ignore = [
 ]
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = [
+    "ANN001", # flake8-annotations: Missing type annotation for function parameter
     "D", # pydocstyle
     "PLR2004", # pylint refactor: Magic value used in comparison
     "PT019", # flake8 pytest: Fixture without value injected as parameter
     "S101", # flake8 bandit: Use of assert detected (disabling allows asserts in tests)
+    "S105", # flake8 bandit: Possible hardcoded password (test fixtures)
+    "S106", # flake8 bandit: Possible hardcoded password in argument (test fixtures)
     "SLF001", # flake8 self: Private member accessed
 ]
 

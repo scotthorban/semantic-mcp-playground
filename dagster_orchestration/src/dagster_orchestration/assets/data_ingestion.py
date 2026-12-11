@@ -55,13 +55,13 @@ def fetch_continents_asset(context: AssetExecutionContext) -> Output[None]:
     )
 
     if result.returncode != 0:
-        context.log.error(f"Continent fetch failed: {result.stderr}")
+        context.log.error("Continent fetch failed: %s", result.stderr)
         msg = f"fetch_continents failed with exit code {result.returncode}: {result.stderr}"
         raise RuntimeError(msg)
 
     context.log.info("Continent fetch completed successfully")
     if result.stdout:
-        context.log.info(f"Output: {result.stdout}")
+        context.log.info("Output: %s", result.stdout)
 
     return Output(value=None)
 
@@ -106,13 +106,13 @@ def fetch_countries_asset(context: AssetExecutionContext) -> Output[None]:
     )
 
     if result.returncode != 0:
-        context.log.error(f"Country fetch failed: {result.stderr}")
+        context.log.error("Country fetch failed: %s", result.stderr)
         msg = f"fetch_countries failed with exit code {result.returncode}: {result.stderr}"
         raise RuntimeError(msg)
 
     context.log.info("Country fetch completed successfully")
     if result.stdout:
-        context.log.info(f"Output: {result.stdout}")
+        context.log.info("Output: %s", result.stdout)
 
     return Output(value=None)
 
@@ -157,12 +157,12 @@ def fetch_airports_asset(context: AssetExecutionContext) -> Output[None]:
     )
 
     if result.returncode != 0:
-        context.log.error(f"Airport fetch failed: {result.stderr}")
+        context.log.error("Airport fetch failed: %s", result.stderr)
         msg = f"fetch_airports failed with exit code {result.returncode}: {result.stderr}"
         raise RuntimeError(msg)
 
     context.log.info("Airport fetch completed successfully")
     if result.stdout:
-        context.log.info(f"Output: {result.stdout}")
+        context.log.info("Output: %s", result.stdout)
 
     return Output(value=None)

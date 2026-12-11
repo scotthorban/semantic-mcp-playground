@@ -20,7 +20,7 @@ class DbSettings(BaseSettings):
     host: str = "postgres"
     port: int = 5432
     user: str = "dagster_user"
-    password: str = "dagster_user"
+    password: str = "dagster_user"  # noqa: S105
     database: str = "postgres"
 
     def connection_string(self) -> str:
@@ -45,7 +45,7 @@ class DagsterSettings(BaseSettings):
     host: str = "postgres"
     port: int = 5432
     user: str = "dagster_user"
-    password: str = "dagster_user"
+    password: str = "dagster_user"  # noqa: S105
     db: str = "postgres"
 
     def connection_string(self) -> str:
@@ -73,7 +73,7 @@ class DataIngestionSettings(BaseSettings):
     host: str = "postgres"
     port: int = 5432
     user: str = "data_ingestion_user"
-    password: str = "data_ingestion_user"
+    password: str = "data_ingestion_user"  # noqa: S105
     database: str = "postgres"
 
     def env_dict(self) -> dict[str, str]:
@@ -114,7 +114,7 @@ class DbtSettings(BaseSettings):
     db_host: str = "postgres"
     db_port: int = 5432
     db_user: str = "dbt_user"
-    db_password: str = "dbt_user"
+    db_password: str = "dbt_user"  # noqa: S105
     db_database: str = "postgres"
 
     def env_dict(self) -> dict[str, str]:

@@ -1,6 +1,5 @@
 """Unit tests for job definitions."""
 
-
 from dagster_orchestration.jobs import (
     data_ingestion_only,
     dbt_only,
@@ -14,7 +13,10 @@ class TestJobDefinitions:
     def test_full_pipeline_has_correct_name_and_description(self) -> None:
         """Test full_pipeline job has correct name and description."""
         assert full_pipeline.name == "full_pipeline"
-        assert full_pipeline.description == "Execute complete data pipeline: fetch data from Wikidata, then run dbt transformations"
+        assert (
+            full_pipeline.description
+            == "Execute complete data pipeline: fetch data from Wikidata, then run dbt transformations"
+        )
 
     def test_data_ingestion_only_has_correct_name_and_description(self) -> None:
         """Test data_ingestion_only job has correct name and description."""

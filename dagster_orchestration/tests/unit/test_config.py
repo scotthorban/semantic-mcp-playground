@@ -141,7 +141,7 @@ class TestDataIngestionSettings:
         """Test env_dict produces correct environment variable dictionary."""
         settings = DataIngestionSettings()
         env_dict = settings.env_dict()
-        
+
         # Base environment variables should always be present
         expected = {
             "DB_HOST": "postgres",
@@ -150,12 +150,11 @@ class TestDataIngestionSettings:
             "DB_PASSWORD": "data_ingestion_user",
             "DB_DATABASE": "postgres",
         }
-        
+
         # PYTHONPATH should be included if it's set in the environment
-        import os
         if "PYTHONPATH" in os.environ:
             expected["PYTHONPATH"] = os.environ["PYTHONPATH"]
-        
+
         assert env_dict == expected
 
 
@@ -167,7 +166,7 @@ class TestDbtSettings:
         settings = DbtSettings()
         assert settings.project_dir == "/dbt"
         assert settings.profiles_dir == "/dbt"
-        assert settings.target == "dev"
+        assert settings.target == "local"
         assert settings.db_host == "postgres"
         assert settings.db_port == 5432
         assert settings.db_user == "dbt_user"
@@ -205,7 +204,7 @@ class TestDbtSettings:
         env_dict = settings.env_dict()
         assert env_dict == {
             "DBT_PROFILES_DIR": "/dbt",
-            "DBT_TARGET": "dev",
+            "DBT_TARGET": "local",
             "DB_HOST": "postgres",
             "DB_PORT": "5432",
             "DB_USER": "dbt_user",
