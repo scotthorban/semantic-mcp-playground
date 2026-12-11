@@ -1,0 +1,29 @@
+repos:
+  # Standard pre-commit hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v2.3.0
+    hooks:
+      - id: check-yaml
+        exclude: ^.*/(tests)/.*$
+
+  # Secret detection
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ['--baseline', '.secrets.baseline.json']
+        exclude: ^(\\.venv/|.*/\\.venv/|.*/tests/|.*\\.lock$|.*/uv\\.lock$)
+
+  # Python linting and formatting (ruff)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.0
+    hooks:
+      # Run the linter
+      - id: ruff
+        types_or: [python, pyi]
+        args: [--fix]
+        files: ^(data_ingestion/.*\.py|semantic_layer_server/.*\.py|dagster_orchestration/.*\.py)$
+      # Run the formatter
+      - id: ruff-format
+        types_or: [python, pyi]
+        files: ^(data_ingestion/.*\.py|semantic_layer_server/.*\.py|dagster_orchestration/.*\.py)$
