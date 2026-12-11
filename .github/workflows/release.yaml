@@ -20,9 +20,13 @@ jobs:
     name: Semantic Layer Server Tests
     uses: ./.github/workflows/semantic_layer_server-tests.yaml
 
+  dagster-tests:
+    name: Dagster Tests
+    uses: ./.github/workflows/dagster-tests.yaml
+
   release:
     name: Create tag and release
-    needs: [data-ingestion-tests, semantic_layer_server-tests]
+    needs: [data-ingestion-tests, semantic_layer_server-tests, dagster-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
