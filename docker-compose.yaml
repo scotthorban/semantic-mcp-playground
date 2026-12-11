@@ -1,3 +1,8 @@
+# Resource constraints strategy:
+# - Memory limits prevent runaway processes from exhausting host resources
+# - CPU shares provide relative prioritization under contention (default: 1024)
+# - No storage limits (filesystem-dependent, monitoring preferred)
+# - Sized for small dataset (~7 continents, ~200 countries, ~29k airports)
 services:
 
   postgres:
@@ -10,6 +15,14 @@ services:
       - POSTGRES_PASSWORD=postgres
     healthcheck:
       test: [ "CMD", "pg_isready", "-q", "-U", "postgres" ]
+    # Postgres: highest priority, handles all database operations
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+          cpus: '1536'  # 1.5× default weight for highest priority
 
   flyway-init:
     image: flyway/flyway
@@ -26,6 +39,14 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Flyway: one-off migration execution, exits after completion
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+          cpus: '512'  # 0.5× default weight, runs once then exits
 
   dagster:
     build:
@@ -67,6 +88,14 @@ services:
     depends_on:
       flyway-init:
         condition: service_completed_successfully
+    # Dagster: webserver + daemon, orchestrates data ingestion and dbt
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+          cpus: '1024'  # 1.0× default weight for balanced priority
 
   dbt-docs:
     build: ./dbt
@@ -84,6 +113,14 @@ services:
     depends_on:
       flyway-init:
         condition: service_completed_successfully
+    # dbt-docs: static file serving, lowest priority
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+          cpus: '512'  # 0.5× default weight for lowest priority
 
   semantic_layer_server:
     build: ./semantic_layer_server
@@ -100,3 +137,11 @@ services:
     depends_on:
       flyway-init:
         condition: service_completed_successfully
+    # Semantic layer server: FastMCP server, SQL validation/execution
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
+          cpus: '768'  # 0.75× default weight for moderate priority
