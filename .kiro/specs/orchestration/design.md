@@ -10,7 +10,7 @@ This design adds a Dagster-based orchestration service to the semantic-mcp-playg
 2. **Postgres-backed metadata**: Store Dagster run history in a dedicated `dagster` schema within the existing Postgres instance for durability
 3. **Dagster-dbt integration**: Leverage Dagster's native dbt integration to automatically discover dbt models and respect their dependency graph
 4. **Service-role compatibility**: Maintain existing least-privilege database roles (`data_ingestion_user`, `dbt_user`, `dagster_user`)
-5. **Consistent sub-project structure**: Follow the established pattern from `data_ingestion/` and `semantic_layer_server/` for the new `dagster/` sub-project
+5. **Consistent sub-project structure**: Follow the established pattern from `data_ingestion/` and `semantic_layer_server/` for the new `dagster_orchestration/` sub-project
 6. **Preserve dbt incremental models**: Support dbt's merge-based incremental strategy for efficient slvr_l2 entity updates
 
 ## Architecture
@@ -91,13 +91,13 @@ The Dagster service uses a **single-container deployment** with both webserver a
 
 ## Components and Interfaces
 
-### 1. Dagster Sub-Project (`dagster/`)
+### 1. Dagster Sub-Project (`dagster_orchestration/`)
 
 New Python sub-project following established repository conventions:
 
 **Directory structure**:
 ```
-dagster/
+dagster_orchestration/
 ├── .python-version              # Python 3.14.6
 ├── pyproject.toml               # uv project config
 ├── Dockerfile                   # Multi-stage build
@@ -815,7 +815,7 @@ services:
 
 **Validates: Requirements 1.4, 2.1**
 
-Create `dagster/workspace.yaml` for code location configuration:
+Create `dagster_orchestration/workspace.yaml` for code location configuration:
 
 ```yaml
 load_from:
@@ -824,7 +824,7 @@ load_from:
       working_directory: /app
 ```
 
-Create `dagster/dagster.yaml` for storage configuration:
+Create `dagster_orchestration/dagster.yaml` for storage configuration:
 
 ```yaml
 storage:
@@ -1045,7 +1045,7 @@ Startup order, enforced via `depends_on`:
 2. `flyway-init` — runs once `postgres` is healthy. Applies every migration in `flyway/init/`
    against the `postgres` database using `flyway/init/flyway.toml`. Must complete successfully
    before `dagster`, `dbt-docs`, and `semantic_layer_server` start.
-3. `dagster` — built from `dagster/Dockerfile`, runs both webserver and daemon via `dagster dev`.
+3. `dagster` — built from `dagster_orchestration/Dockerfile`, runs both webserver and daemon via `dagster dev`.
    Exposes Dagster UI on port 3000. Orchestrates data ingestion fetchers and dbt models. Connects
    to the `postgres` service using `DAGSTER_POSTGRES_*` env vars for metadata storage and `DB_*`
    env vars for data fetcher/dbt execution.
@@ -1065,10 +1065,10 @@ successfully, not just on `postgres` being healthy, otherwise it may race the sc
 Add new sub-project section:
 
 ```markdown
-- `dagster/` — Dagster orchestration service that coordinates execution of data ingestion scripts
+- `dagster_orchestration/` — Dagster orchestration service that coordinates execution of data ingestion scripts
   and dbt transformations. Provides a web UI for manual pipeline triggering, run history tracking,
   and error diagnostics. Stores metadata in a dedicated `dagster` schema within the Postgres
-  database. See `dagster/AGENTS.md`.
+  database. See `dagster_orchestration/AGENTS.md`.
 ```
 
 ### Repository Root `README.md`
@@ -1115,7 +1115,7 @@ Add new entry (version increment determined during implementation):
 ### Added
 
 - Dagster orchestration service for manual pipeline execution via web UI
-- `dagster/` sub-project with Dagster assets for data ingestion and dbt models
+- `dagster_orchestration/` sub-project with Dagster assets for data ingestion and dbt models
 - Postgres-backed Dagster metadata storage in dedicated `dagster` schema
 - `dagster_user` database role with read-write access to `dagster` schema
 - dbt-docs service for browsing data model documentation
@@ -1125,7 +1125,7 @@ Add new entry (version increment determined during implementation):
 
 - Replaced automatic data ingestion and dbt execution with manual Dagster-triggered runs
 - Updated docker-compose.yaml to remove `data-ingestion` and `dbt` services
-- Modified service startup sequence: postgres → flyway-init → dagster/dbt-docs/semantic_layer_server
+- Modified service startup sequence: postgres → flyway-init → dagster_orchestration/dbt-docs/semantic_layer_server
 
 ### Removed
 
@@ -1133,15 +1133,15 @@ Add new entry (version increment determined during implementation):
 - `data-ingestion` and `dbt` services from docker-compose.yaml (functionality moved to Dagster)
 ```
 
-### `dagster/AGENTS.md`
+### `dagster_orchestration/AGENTS.md`
 
 New file documenting the Dagster sub-project for AI assistants:
 
 ```markdown
 # AGENTS.md — dagster
 
-Instructions for AI assistants working in this sub-project. Scope: `dagster/` only. For
-human-oriented documentation see `dagster/README.md`. For how this sub-project fits into the wider
+Instructions for AI assistants working in this sub-project. Scope: `dagster_orchestration/` only. For
+human-oriented documentation see `dagster_orchestration/README.md`. For how this sub-project fits into the wider
 repo see `../AGENTS.md`.
 
 ## Purpose
@@ -1180,7 +1180,7 @@ and `dbt_user` for dbt model execution.
 - **Docker image**: multi-stage build, non-root `app` user, `dagster dev` command.
 ```
 
-### `dagster/README.md`
+### `dagster_orchestration/README.md`
 
 New file documenting the Dagster sub-project for humans:
 
@@ -1331,7 +1331,7 @@ Both services share the same code location and Postgres storage.
 
 | Requirement | Design Component | Validation |
 |------------|------------------|------------|
-| 1.1 | dagster/ sub-project structure | Dagster Sub-Project section |
+| 1.1 | dagster_orchestration/ sub-project structure | Dagster Sub-Project section |
 | 1.2 | pyproject.toml, Dockerfile, AGENTS.md, README.md | Dagster Sub-Project section |
 | 1.3 | pyproject.toml dependencies | Dagster Sub-Project section |
 | 1.4 | docker-compose.yaml dagster service | Docker Compose Changes section |
@@ -1384,7 +1384,7 @@ Both services share the same code location and Postgres storage.
 | 8.4 | Partial success tracking | Error Handling section |
 | 8.5 | Run metadata in dagster.runs | Error Handling section |
 | 9.1 | ScheduleDefinition example | Future Enhancements section |
-| 9.2 | dagster/README.md schedule docs | Documentation Updates section |
+| 9.2 | dagster_orchestration/README.md schedule docs | Documentation Updates section |
 | 9.3 | No structural barriers to schedules | Future Enhancements section |
 | 10.1 | AGENTS.md service topology update | Documentation Updates section |
 | 10.2 | AGENTS.md startup sequence update | Documentation Updates section |

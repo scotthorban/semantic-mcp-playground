@@ -1,5 +1,5 @@
 [project]
-name = "dagster-orchestration"
+name = "dagster_orchestration"
 version = "0.1.0"
 description = "Dagster-based orchestration service for data ingestion and dbt transformations in the semantic-mcp-playground pipeline."
 readme = "README.md"

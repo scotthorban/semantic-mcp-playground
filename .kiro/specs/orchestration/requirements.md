@@ -39,9 +39,9 @@ The existing repository structure includes:
 
 #### Acceptance Criteria
 
-1.1 THE orchestration service SHALL be implemented as a new Python sub-project under `dagster/` at the repository root
+1.1 THE orchestration service SHALL be implemented as a new Python sub-project under `dagster_orchestration/` at the repository root
 
-1.2 THE `dagster/` sub-project SHALL follow the same project structure as `data_ingestion/` and `semantic_layer_server/`, including:
+1.2 THE `dagster_orchestration/` sub-project SHALL follow the same project structure as `data_ingestion/` and `semantic_layer_server/`, including:
   - `src/` folder for source code
   - `pyproject.toml` with uv package configuration
   - `AGENTS.md` file with AI assistant instructions
@@ -49,7 +49,7 @@ The existing repository structure includes:
   - `.python-version` file specifying Python version
   - `Dockerfile` for containerization
 
-1.3 THE `dagster/pyproject.toml` SHALL include the same development tools as `data_ingestion/` and `semantic_layer_server/`: ruff, ty, taskipy, pytest, pytest-cov, and common-py
+1.3 THE `dagster_orchestration/pyproject.toml` SHALL include the same development tools as `data_ingestion/` and `semantic_layer_server/`: ruff, ty, taskipy, pytest, pytest-cov, and common-py
 
 1.4 THE orchestration service SHALL be added to `docker-compose.yaml` as a new service named `dagster`
 
@@ -197,9 +197,9 @@ The existing repository structure includes:
 
 #### Acceptance Criteria
 
-9.1 THE `dagster/` sub-project structure SHALL support adding Dagster schedules and sensors without requiring significant refactoring
+9.1 THE `dagster_orchestration/` sub-project structure SHALL support adding Dagster schedules and sensors without requiring significant refactoring
 
-9.2 THE `dagster/README.md` file SHALL document how to add schedules for automatic pipeline execution
+9.2 THE `dagster_orchestration/README.md` file SHALL document how to add schedules for automatic pipeline execution
 
 9.3 THE orchestration service configuration SHALL not prevent or inhibit the addition of schedules in future development
 
@@ -209,7 +209,7 @@ The existing repository structure includes:
 
 #### Acceptance Criteria
 
-10.1 THE repository root `AGENTS.md` file SHALL be updated to document the `dagster/` sub-project and its role in the service topology
+10.1 THE repository root `AGENTS.md` file SHALL be updated to document the `dagster_orchestration/` sub-project and its role in the service topology
 
 10.2 THE repository root `AGENTS.md` file SHALL document the new startup sequence with Dagster replacing direct data-ingestion and dbt service execution
 

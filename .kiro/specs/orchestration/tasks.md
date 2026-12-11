@@ -8,7 +8,7 @@ existing medallion architecture (bronze → silver → gold layers).
 
 **Key deliverables**:
 
-- New `dagster/` Python sub-project with Dagster assets for data ingestion and dbt models
+- New `dagster_orchestration/` Python sub-project with Dagster assets for data ingestion and dbt models
 - Flyway migration creating `dagster` schema and `dagster_user` role
 - Updated docker-compose.yaml with Dagster service, modified dbt-docs, and removed auto-run services
 - Repository documentation updates (AGENTS.md, README.md, CHANGELOG.md, VERSION)
@@ -47,20 +47,20 @@ _Requirements: 2.2, 2.3, 2.4, 2.6_
 
 _Requirements: 1.1, 1.2, 1.3_
 
-- [x] 2.1 Create `dagster/` directory structure
-    - Create `dagster/` at repository root
-    - Create `dagster/src/dagster_orchestration/` package directory
-    - Create `dagster/tests/unit/` test directory
-    - Create `dagster/docs/img/` for badges
-    - Create `dagster/reports/` for test reports
+- [x] 2.1 Create `dagster_orchestration/` directory structure
+    - Create `dagster_orchestration/` at repository root
+    - Create `dagster_orchestration/src/dagster_orchestration/` package directory
+    - Create `dagster_orchestration/tests/unit/` test directory
+    - Create `dagster_orchestration/docs/img/` for badges
+    - Create `dagster_orchestration/reports/` for test reports
     - _Requirements: 1.1, 1.2_
 
-- [x] 2.2 Create `dagster/.python-version` file
+- [x] 2.2 Create `dagster_orchestration/.python-version` file
     - Set Python version to `3.14.6`
     - _Requirements: 1.2_
 
-- [x] 2.3 Create `dagster/pyproject.toml` with dependencies
-    - Set project name: `dagster-orchestration`
+- [x] 2.3 Create `dagster_orchestration/pyproject.toml` with dependencies
+    - Set project name: `dagster_orchestration`
     - Set version: `0.1.0`
     - Add core dependencies: `dagster`, `dagster-webserver`, `dagster-postgres`, `dagster-dbt`
     - Add database dependencies: `sqlalchemy>=2.0.36`, `psycopg[binary]>=3.2.3`
@@ -73,23 +73,23 @@ _Requirements: 1.1, 1.2, 1.3_
     - Add `[tool.uv.sources]` for `common-py` git dependency
     - _Requirements: 1.2, 1.3_
 
-- [x] 2.4 Create `dagster/.coveragerc` file
+- [x] 2.4 Create `dagster_orchestration/.coveragerc` file
     - Configure coverage reports for `src/dagster_orchestration/`
     - Set omit patterns for tests
     - _Requirements: 1.2_
 
-- [x] 2.5 Create `dagster/.pre-commit-config.yaml`
+- [x] 2.5 Create `dagster_orchestration/.pre-commit-config.yaml`
     - Add ruff hook for linting and formatting
     - Add detect-secrets hook
     - Add conventional-pre-commit hook
     - _Requirements: 1.2_
 
-- [x] 2.6 Create `dagster/.secrets.baseline.json`
+- [x] 2.6 Create `dagster_orchestration/.secrets.baseline.json`
     - Run `detect-secrets scan --baseline .secrets.baseline.json`
     - _Requirements: 1.2_
 
 - [x] 2.7 Initialize uv lock file
-    - Run `uv sync` from `dagster/` directory
+    - Run `uv sync` from `dagster_orchestration/` directory
     - Verify `uv.lock` created
     - _Requirements: 1.2, 1.3_
 
@@ -97,11 +97,11 @@ _Requirements: 1.1, 1.2, 1.3_
 
 _Requirements: 1.7, 2.1, 2.5_
 
-- [x] 3.1 Create `dagster/src/dagster_orchestration/__init__.py`
+- [x] 3.1 Create `dagster_orchestration/src/dagster_orchestration/__init__.py`
     - Empty file for package initialization
     - _Requirements: 1.1_
 
-- [x] 3.2 Create `dagster/src/dagster_orchestration/config.py`
+- [x] 3.2 Create `dagster_orchestration/src/dagster_orchestration/config.py`
     - Define `DbSettings` class with `DB_*` env vars
     - Define `DagsterSettings` class with `DAGSTER_*` env vars
     - Define `DataIngestionSettings` class with `DATA_INGESTION_*` env vars
@@ -110,7 +110,7 @@ _Requirements: 1.7, 2.1, 2.5_
     - Add Google-style docstrings
     - _Requirements: 1.7, 2.1, 2.5_
 
-- [x] 3.3 Create `dagster/tests/unit/test_config.py`
+- [x] 3.3 Create `dagster_orchestration/tests/unit/test_config.py`
     - Test `DbSettings` parses environment variables correctly
     - Test `DagsterSettings` parses environment variables correctly
     - Test `DataIngestionSettings` parses environment variables correctly
@@ -123,14 +123,14 @@ _Requirements: 1.7, 2.1, 2.5_
 
 _Requirements: 1.7, 2.5_
 
-- [x] 4.1 Create `dagster/src/dagster_orchestration/resources.py`
+- [x] 4.1 Create `dagster_orchestration/src/dagster_orchestration/resources.py`
     - Define `DatabaseResource` class extending `ConfigurableResource`
     - Add `create_engine()` method with connection pooling
     - Configure pool_size=5, max_overflow=10, pool_pre_ping=True, pool_recycle=3600
     - Add Google-style docstrings
     - _Requirements: 1.7, 2.5_
 
-- [x] 4.2 Create `dagster/tests/unit/test_resources.py`
+- [x] 4.2 Create `dagster_orchestration/tests/unit/test_resources.py`
     - Test `DatabaseResource.create_engine()` creates engine with correct config
     - Test connection pooling parameters set correctly
     - _Requirements: 1.7_
@@ -139,11 +139,11 @@ _Requirements: 1.7, 2.5_
 
 _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
-- [x] 5.1 Create `dagster/src/dagster_orchestration/assets/__init__.py`
+- [x] 5.1 Create `dagster_orchestration/src/dagster_orchestration/assets/__init__.py`
     - Empty file for assets package initialization
     - _Requirements: 1.1_
 
-- [x] 5.2 Create `dagster/src/dagster_orchestration/assets/data_ingestion.py`
+- [x] 5.2 Create `dagster_orchestration/src/dagster_orchestration/assets/data_ingestion.py`
     - Import Dagster asset decorators and types
     - Define `fetch_continents_asset` function
         - Set asset name, description, group_name="data_ingestion"
@@ -158,7 +158,7 @@ _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
     - Add Google-style docstrings for each asset
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.7_
 
-- [x] 5.3 Create `dagster/tests/unit/test_data_ingestion_assets.py`
+- [x] 5.3 Create `dagster_orchestration/tests/unit/test_data_ingestion_assets.py`
     - Test `fetch_continents_asset` calls subprocess with correct arguments
     - Test environment variable injection for `data_ingestion_user` role
     - Test RuntimeError raised on subprocess failure
@@ -170,7 +170,7 @@ _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
 _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8_
 
-- [x] 6.1 Create `dagster/src/dagster_orchestration/assets/dbt.py`
+- [x] 6.1 Create `dagster_orchestration/src/dagster_orchestration/assets/dbt.py`
     - Import `dagster-dbt` classes: `DbtCliResource`, `dbt_assets`, `DbtProject`
     - Create `DbtProject` instance pointing to `/dbt` directory
     - Call `dbt_project.prepare_if_dev()` to parse manifest
@@ -181,7 +181,7 @@ _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8_
     - Add Google-style docstring documenting incremental model support
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6_
 
-- [x] 6.2 Create `dagster/tests/unit/test_dbt_assets.py`
+- [x] 6.2 Create `dagster_orchestration/tests/unit/test_dbt_assets.py`
     - Test `DbtProject` initialized with correct project_dir
     - Test `dbt_project_assets` calls `dbt.cli(["build"])`
     - Mock `DbtCliResource` for unit testing
@@ -191,7 +191,7 @@ _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8_
 
 _Requirements: 7.1, 7.2, 7.5_
 
-- [x] 7.1 Create `dagster/src/dagster_orchestration/jobs.py`
+- [x] 7.1 Create `dagster_orchestration/src/dagster_orchestration/jobs.py`
     - Import `define_asset_job`, `AssetSelection`
     - Define `full_pipeline` job
         - Use `AssetSelection.all()`
@@ -204,7 +204,7 @@ _Requirements: 7.1, 7.2, 7.5_
         - Add description: "Execute dbt models only (assumes bronze data already loaded)"
     - _Requirements: 7.1, 7.2, 7.5_
 
-- [x] 7.2 Create `dagster/tests/unit/test_jobs.py`
+- [x] 7.2 Create `dagster_orchestration/tests/unit/test_jobs.py`
     - Test `full_pipeline` selects all assets
     - Test `data_ingestion_only` selects data_ingestion group
     - Test `dbt_only` selects dbt group
@@ -214,7 +214,7 @@ _Requirements: 7.1, 7.2, 7.5_
 
 _Requirements: 1.4, 1.5, 1.6, 2.1, 2.5, 3.7, 4.7_
 
-- [x] 8.1 Create `dagster/src/dagster_orchestration/definitions.py`
+- [x] 8.1 Create `dagster_orchestration/src/dagster_orchestration/definitions.py`
     - Import `Definitions`, `load_assets_from_modules`
     - Import config classes, resources, jobs
     - Load settings from environment (DbSettings, DagsterSettings, etc.)
@@ -225,7 +225,7 @@ _Requirements: 1.4, 1.5, 1.6, 2.1, 2.5, 3.7, 4.7_
     - Export `defs` for Dagster to discover
     - _Requirements: 1.4, 2.1, 2.5, 3.7, 4.7_
 
-- [x] 8.2 Create `dagster/tests/unit/test_definitions.py`
+- [x] 8.2 Create `dagster_orchestration/tests/unit/test_definitions.py`
     - Test `Definitions` object created with correct assets
     - Test resources registered correctly
     - Test jobs registered correctly
@@ -235,12 +235,12 @@ _Requirements: 1.4, 1.5, 1.6, 2.1, 2.5, 3.7, 4.7_
 
 _Requirements: 1.4, 2.1_
 
-- [x] 9.1 Create `dagster/workspace.yaml`
+- [x] 9.1 Create `dagster_orchestration/workspace.yaml`
     - Define code location loading from `dagster_orchestration` package
     - Set working_directory to `/app`
     - _Requirements: 1.4_
 
-- [x] 9.2 Create `dagster/dagster.yaml`
+- [x] 9.2 Create `dagster_orchestration/dagster.yaml`
     - Configure Postgres storage with environment variable references
     - Set run_launcher to DefaultRunLauncher
     - Set run_coordinator to DefaultRunCoordinator
@@ -252,7 +252,7 @@ _Requirements: 1.4, 2.1_
 
 _Requirements: 1.2, 1.4, 1.5_
 
-- [x] 10.1 Create `dagster/Dockerfile`
+- [x] 10.1 Create `dagster_orchestration/Dockerfile`
     - Use `ghcr.io/astral-sh/uv:python3.14-bookworm-slim` as builder base
     - Copy `pyproject.toml` and `uv.lock` in builder stage
     - Run `uv sync --frozen --no-dev`
@@ -268,7 +268,7 @@ _Requirements: 1.2, 1.4, 1.5_
     - Set CMD to `["dagster", "dev", "-h", "0.0.0.0", "-p", "3000"]`
     - _Requirements: 1.2, 1.4_
 
-- [x] 10.2 Create `dagster/.dockerignore`
+- [x] 10.2 Create `dagster_orchestration/.dockerignore`
     - Ignore `.venv`, `__pycache__`, `.pytest_cache`, `.ruff_cache`, `reports/`, `logs/`
     - _Requirements: 1.2_
 
@@ -310,7 +310,7 @@ _Requirements: 1.4, 1.5, 1.6, 1.7, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 6.1, 6.2, 6.3, 
 
 _Requirements: 1.2, 9.1, 9.2_
 
-- [x] 12.1 Create `dagster/AGENTS.md`
+- [x] 12.1 Create `dagster_orchestration/AGENTS.md`
     - Add purpose section describing orchestration service
     - Document architecture: config, resources, assets, jobs, definitions
     - List standards and conventions (Python 3.14.6, uv, ruff, ty, pytest, taskipy)
@@ -318,7 +318,7 @@ _Requirements: 1.2, 9.1, 9.2_
     - Add section on adding new assets
     - _Requirements: 1.2, 9.1_
 
-- [x] 12.2 Create `dagster/README.md`
+- [x] 12.2 Create `dagster_orchestration/README.md`
     - Add features section: manual execution, run history, error diagnostics, retry, lineage
     - Add architecture section: assets, jobs, resources, storage
     - Add usage section: starting service, manual execution, re-executing failures
@@ -332,7 +332,7 @@ _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
 
 - [x] 13.1 Update repository root `AGENTS.md`
     - Update service topology section with new startup sequence
-    - Add `dagster/` to sub-project list
+    - Add `dagster_orchestration/` to sub-project list
     - Document removal of `data-ingestion` and `dbt` services
     - Update cross-cutting conventions if needed
     - _Requirements: 10.1, 10.2_
@@ -360,13 +360,13 @@ _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
 _Requirements: All_
 
 - [x] 14.1 Run Dagster unit tests
-    - Execute `uv run task tests` from `dagster/` directory
+    - Execute `uv run task tests` from `dagster_orchestration/` directory
     - Verify 80% coverage threshold met
     - Fix any failing tests
     - _Requirements: All (validation)_
 
 - [x] 14.2 Run pre-commit hooks
-    - Execute `uv run task install-hooks` from `dagster/` directory
+    - Execute `uv run task install-hooks` from `dagster_orchestration/` directory
     - Run `pre-commit run --all-files`
     - Fix any linting/formatting issues
     - _Requirements: 1.2_

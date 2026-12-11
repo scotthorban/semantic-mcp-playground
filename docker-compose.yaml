@@ -30,7 +30,7 @@ services:
   dagster:
     build:
       context: .
-      dockerfile: ./dagster/Dockerfile
+      dockerfile: ./dagster_orchestration/Dockerfile
     container_name: dagster_container
     ports:
       - "3000:3000"

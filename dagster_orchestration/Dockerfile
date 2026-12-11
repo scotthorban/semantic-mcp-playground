@@ -7,11 +7,11 @@ WORKDIR /app
 # Install git for common-py dependency
 RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
 
-# Copy dagster project files for uv sync
-COPY dagster/README.md dagster/pyproject.toml dagster/uv.lock ./
+# Copy dagster_orchestration project files for uv sync
+COPY dagster_orchestration/README.md dagster_orchestration/pyproject.toml dagster_orchestration/uv.lock ./
 
-# Copy dagster source code (needed for package installation)
-COPY dagster/src ./src
+# Copy dagster_orchestration source code (needed for package installation)
+COPY dagster_orchestration/src ./src
 
 # Sync dependencies and install the package (excluding dev dependencies)
 RUN uv sync --frozen --no-dev
@@ -44,9 +44,9 @@ RUN groupadd -r app && useradd -r -g app app
 # Copy virtual environment from builder
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 
-# Copy dagster source code and configuration (but not .venv which exists from builder)
-COPY --chown=app:app dagster/src ./src
-COPY --chown=app:app dagster/workspace.yaml dagster/dagster.yaml dagster/README.md ./
+# Copy dagster_orchestration source code and configuration (but not .venv which exists from builder)
+COPY --chown=app:app dagster_orchestration/src ./src
+COPY --chown=app:app dagster_orchestration/workspace.yaml dagster_orchestration/dagster.yaml dagster_orchestration/README.md ./
 
 # Switch to non-root user
 USER app

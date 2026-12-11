@@ -1,7 +1,7 @@
 # AGENTS.MD — dagster
 
-Instructions for AI assistants working in this sub-project. Scope: `dagster/` only. For
-human-oriented documentation see `dagster/README.md`. For how this sub-project fits into the wider
+Instructions for AI assistants working in this sub-project. Scope: `dagster_orchestration/` only. For
+human-oriented documentation see `dagster_orchestration/README.md`. For how this sub-project fits into the wider
 repo see `../AGENTS.md`.
 
 ## Purpose

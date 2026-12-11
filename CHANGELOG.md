@@ -10,7 +10,7 @@ This project adheres to [semantic versioning](https://semver.org/).
 ### Added
 
 - Dagster orchestration service for manual pipeline execution via web UI at http://localhost:3000
-- `dagster/` sub-project with Dagster assets for data ingestion and dbt models
+- `dagster_orchestration/` sub-project with Dagster assets for data ingestion and dbt models
 - Postgres-backed Dagster metadata storage in dedicated `dagster` schema (Flyway migration `V20__Create_dagster_schema.sql`)
 - `dagster_user` database role with read-write access to `dagster` schema only
 - dbt-docs service for browsing data model documentation at http://localhost:8080
@@ -22,7 +22,7 @@ This project adheres to [semantic versioning](https://semver.org/).
 
 - Replaced automatic data ingestion and dbt execution with manual Dagster-triggered runs
 - Updated docker-compose.yaml to remove `data-ingestion` and `dbt` services (functionality moved to Dagster)
-- Modified service startup sequence: postgres → flyway-init → dagster/dbt-docs/semantic_layer_server (parallel)
+- Modified service startup sequence: postgres → flyway-init → dagster_orchestration/dbt-docs/semantic_layer_server (parallel)
 - `dbt-docs` service no longer depends on `dbt` service completion; starts immediately after flyway-init
 - `semantic_layer_server` now depends only on flyway-init, not on dbt completion
 

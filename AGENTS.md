@@ -21,10 +21,10 @@ query results.
   via SPARQL) and loads it into the bronze layer. See `data_ingestion/AGENTS.md`.
 - `dbt/` — dbt project that reads the bronze layer and transforms it into the silver (`slvr_l1`,
   `slvr_l2`) and gold layers. See `dbt/AGENTS.md`.
-- `dagster/` — Dagster orchestration service that coordinates execution of data ingestion scripts
+- `dagster_orchestration/` — Dagster orchestration service that coordinates execution of data ingestion scripts
   and dbt transformations. Provides a web UI for manual pipeline triggering, run history tracking,
   and error diagnostics. Stores metadata in a dedicated `dagster` schema within the Postgres
-  database. See `dagster/AGENTS.md`.
+  database. See `dagster_orchestration/AGENTS.md`.
 - `semantic_layer_server/` — FastMCP-based Model Context Protocol server that validates and executes
   SQL queries against the gold layer. MCP clients use their own LLM to generate SQL based on the
   semantic layer context provided by the server, then submit it for validation and execution. The
@@ -48,7 +48,7 @@ query results.
   root-level Python config.
 - CI runs the `data_ingestion` and `semantic_layer_server` test tasks and the version checks. There are no
   lint, build, or deploy workflows outside those tasks, and none for `dbt` or `dagster`, so check those locally (see
-  `data_ingestion/AGENTS.md`, `semantic_layer_server/AGENTS.md`, `dbt/AGENTS.md`, and `dagster/AGENTS.md`).
+  `data_ingestion/AGENTS.md`, `semantic_layer_server/AGENTS.md`, `dbt/AGENTS.md`, and `dagster_orchestration/AGENTS.md`).
 
 ## Service topology (docker-compose.yaml)
 
@@ -59,7 +59,7 @@ Startup order, enforced via `depends_on`:
 2. `flyway-init` — runs once `postgres` is healthy. Applies every migration in `flyway/init/`
    against the `postgres` database using `flyway/init/flyway.toml`. Must complete successfully
    before `dagster`, `dbt-docs`, and `semantic_layer_server` start.
-3. `dagster` — built from `dagster/Dockerfile`, runs both webserver and daemon via `dagster dev`.
+3. `dagster` — built from `dagster_orchestration/Dockerfile`, runs both webserver and daemon via `dagster dev`.
    Exposes Dagster UI on port 3000. Orchestrates data ingestion fetchers and dbt models. Connects
    to the `postgres` service using `DAGSTER_POSTGRES_*` env vars for metadata storage and `DB_*`
    env vars for data fetcher/dbt execution.
