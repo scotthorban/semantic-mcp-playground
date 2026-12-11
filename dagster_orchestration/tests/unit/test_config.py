@@ -157,6 +157,25 @@ class TestDataIngestionSettings:
 
         assert env_dict == expected
 
+    def test_env_dict_with_pythonpath(self) -> None:
+        """Test env_dict includes PYTHONPATH when set in environment."""
+        with patch.dict(os.environ, {"PYTHONPATH": "/custom/python/path"}):
+            settings = DataIngestionSettings()
+            env_dict = settings.env_dict()
+
+            assert "PYTHONPATH" in env_dict
+            assert env_dict["PYTHONPATH"] == "/custom/python/path"
+
+    def test_env_dict_without_pythonpath(self) -> None:
+        """Test env_dict excludes PYTHONPATH when not set in environment."""
+        # Create a copy of environ without PYTHONPATH
+        clean_environ = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+        with patch.dict(os.environ, clean_environ, clear=True):
+            settings = DataIngestionSettings()
+            env_dict = settings.env_dict()
+
+            assert "PYTHONPATH" not in env_dict
+
 
 class TestDbtSettings:
     """Test DbtSettings configuration class."""
