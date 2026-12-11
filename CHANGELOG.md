@@ -5,6 +5,11 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.9.2
+
+- Rename data ingestion uv project name from `data-ingestion` to `data_ingestion` for consistency with other
+  subprojects.
+
 ## 0.9.1
 
 - Add Docker Compose resource constraints (memory limits and CPU share weighting) to all services for local development

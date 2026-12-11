@@ -1,5 +1,5 @@
 [project]
-name = "data-ingestion"
+name = "data_ingestion"
 version = "0.1.0"
 description = "Utilities to fetch data from various sources such as wikidata and ingest them into the semantic mcp playground db."
 readme = "README.md"
