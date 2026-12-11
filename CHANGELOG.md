@@ -7,13 +7,12 @@ This project adheres to [semantic versioning](https://semver.org/).
 
 ## 0.9.0
 
-- Dagster orchestration service for manual pipeline execution via web UI at http://localhost:3000
-- `dagster_orchestration/` sub-project (Python >=3.14.6, managed with uv) with Dagster assets for data ingestion and dbt
-  models
-- Postgres-backed Dagster metadata storage in dedicated `dagster` schema (Flyway migration
-  `V20__Create_dagster_schema.sql`)
-- `dagster_user` database role with read-write access to `dagster` schema only (least-privilege)
-- Replaced automatic data ingestion and dbt execution with manual Dagster-triggered runs
+- Add Dagster orchestration service, including: 
+  - web UI available at http://localhost:3000
+  - add `dagster_orchestration/` sub-project (Python >=3.14.6, managed with uv) with Dagster assets for data ingestion and dbt models
+- Add Postgres-backed Dagster metadata storage in dedicated `dagster` schema (Flyway migration `V20__Create_dagster_schema.sql`)
+- Added `dagster_user` database role with read-write access to `dagster` schema only (least-privilege)
+- Remove `data_ingestion` and `dbt` services from `docker-compose.yaml` as these are now manual Dagster-triggered runs
 
 ## 0.8.0
 
