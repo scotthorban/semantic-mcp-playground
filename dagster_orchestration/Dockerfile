@@ -41,6 +41,9 @@ WORKDIR /app
 # Create non-root user
 RUN groupadd -r app && useradd -r -g app app
 
+# Create logs directory with correct ownership
+RUN mkdir -p /app/logs && chown -R app:app /app/logs
+
 # Copy virtual environment from builder
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 
