@@ -7,50 +7,30 @@ This project adheres to [semantic versioning](https://semver.org/).
 
 ## 0.9.0
 
-### Added
-
 - Dagster orchestration service for manual pipeline execution via web UI at http://localhost:3000
-- `dagster_orchestration/` sub-project (Python >=3.14.6, managed with uv) with Dagster assets for data ingestion and dbt models
-- Postgres-backed Dagster metadata storage in dedicated `dagster` schema (Flyway migration `V20__Create_dagster_schema.sql`)
+- `dagster_orchestration/` sub-project (Python >=3.14.6, managed with uv) with Dagster assets for data ingestion and dbt
+  models
+- Postgres-backed Dagster metadata storage in dedicated `dagster` schema (Flyway migration
+  `V20__Create_dagster_schema.sql`)
 - `dagster_user` database role with read-write access to `dagster` schema only (least-privilege)
-- `dbt-docs` service for browsing data model documentation at http://localhost:8080
-- Three Dagster jobs: `full_pipeline` (all assets), `data_ingestion_only` (fetchers only), `dbt_only` (dbt models only)
-- Asset-level error capture with retry capabilities via Dagster UI
-- Run history tracking with timestamps, duration, and status in Dagster metadata
-- Dagster-dbt integration automatically discovers dbt models from manifest and respects ref()/source() dependencies
-- Database role switching: Dagster uses `dagster_user` for metadata, `data_ingestion_user` for fetchers, `dbt_user` for dbt execution
-- `dagster_orchestration/AGENTS.md` documentation following established sub-project patterns
-
-### Changed
-
 - Replaced automatic data ingestion and dbt execution with manual Dagster-triggered runs
-- Modified service startup sequence: postgres → flyway-init → dagster/dbt-docs/semantic_layer_server (parallel)
-- `dbt-docs` service no longer depends on `dbt` service completion; starts immediately after flyway-init and generates docs on startup
-- `semantic_layer_server` now depends only on flyway-init, not on dbt completion
-- Data ingestion and dbt volumes mounted read-only into Dagster container for execution via subprocess/dagster-dbt
-
-### Removed
-
-- Automatic pipeline execution on `docker compose up`
-- `data-ingestion` service from docker-compose.yaml (now triggered via Dagster assets)
-- `dbt` service from docker-compose.yaml (now triggered via Dagster-dbt integration)
 
 ## 0.8.0
 
-- Add `semantic_layer_server` FastMCP-based Model Context Protocol server that validates and executes SQL queries 
-  against the gold-layer dimensional model. MCP clients use their own LLM to generate SQL based on semantic layer 
+- Add `semantic_layer_server` FastMCP-based Model Context Protocol server that validates and executes SQL queries
+  against the gold-layer dimensional model. MCP clients use their own LLM to generate SQL based on semantic layer
   context provided by the server.
 - Implement semantic layer YAML configuration (`semantic_layer.yaml`) describing gold schema entities, columns,
-  relationships, and measures. The semantic layer is loaded at startup and exposed to MCP clients via the `get_schema` 
+  relationships, and measures. The semantic layer is loaded at startup and exposed to MCP clients via the `get_schema`
   tool.
-- Implement multi-layered SQL validation for client-generated queries: keyword blocking (DDL, forbidden DML, 
-  procedural), statement counting (single SELECT only), and syntactic validation. Invalid SQL is rejected before 
+- Implement multi-layered SQL validation for client-generated queries: keyword blocking (DDL, forbidden DML,
+  procedural), statement counting (single SELECT only), and syntactic validation. Invalid SQL is rejected before
   execution.
-- Expose two MCP tools: `execute_sql` (validates and executes SQL provided by MCP clients) and `get_schema` (returns 
+- Expose two MCP tools: `execute_sql` (validates and executes SQL provided by MCP clients) and `get_schema` (returns
   semantic layer as JSON for client LLMs to use when generating SQL).
 - Add `semantic_layer_server` service to `docker-compose.yaml`, running as `mcp_user` database role with read-only
   access to gold schema, depending on `flyway-init` completion, exposed on port 8000.
-- Implement bring-your-own-LLM (BYOLLM) architecture: server operators do not need to configure or pay for LLM API 
+- Implement bring-your-own-LLM (BYOLLM) architecture: server operators do not need to configure or pay for LLM API
   access. MCP clients (Kiro, Claude Desktop, etc.) use their own LLM for text-to-SQL translation.
 
 ## 0.7.0
