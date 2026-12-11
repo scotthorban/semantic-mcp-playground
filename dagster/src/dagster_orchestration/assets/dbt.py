@@ -9,10 +9,44 @@ to gold layer, respecting dbt's ref() and source() dependencies.
 
 from pathlib import Path
 
-from dagster import AssetExecutionContext
-from dagster_dbt import DbtCliResource, dbt_assets
+from dagster import AssetExecutionContext, AssetKey
+from dagster_dbt import DagsterDbtTranslator, DbtCliResource, dbt_assets
 
 from dagster_orchestration.config import DbtSettings
+
+
+class FlatKeyDbtTranslator(DagsterDbtTranslator):
+    """Custom translator that flattens multi-part asset keys into single-part keys.
+    
+    This makes asset keys display consistently in the Dagster UI:
+    - brnz sources: ['brnz', 'airport_raw'] -> ['brnz_airport_raw']
+    - slvr_l2 models: ['slvr_l2', 'slvr_l2_airport'] -> ['slvr_l2_airport'] (removes duplicate prefix)
+    - gold models: ['gold', 'gold_airport'] -> ['gold_airport'] (removes duplicate prefix)
+    """
+    
+    def get_asset_key(self, dbt_resource_props):
+        """Generate a flattened asset key from dbt resource properties."""
+        # Get the default key from the parent class
+        default_key = super().get_asset_key(dbt_resource_props)
+        
+        # If it's a single-part key, return as-is
+        if len(default_key.path) == 1:
+            return default_key
+        
+        # For multi-part keys, join them with underscore
+        # e.g., ['brnz', 'airport_raw'] -> 'brnz_airport_raw'
+        flattened = "_".join(default_key.path)
+        
+        # Remove duplicate prefixes: 'slvr_l2_slvr_l2_continent' -> 'slvr_l2_continent'
+        # Check if the flattened key starts with a doubled prefix
+        parts = default_key.path
+        if len(parts) == 2 and parts[1].startswith(f"{parts[0]}_"):
+            # The second part already contains the first part as a prefix
+            # Use only the second part
+            return AssetKey([parts[1]])
+        
+        return AssetKey([flattened])
+
 
 # Load dbt settings from environment
 dbt_settings = DbtSettings()
@@ -28,6 +62,7 @@ if dbt_project_dir.exists() and manifest_path.exists():
     @dbt_assets(
         manifest=manifest_path,
         name="dbt_models",
+        dagster_dbt_translator=FlatKeyDbtTranslator(),
     )
     def dbt_project_assets(context: AssetExecutionContext, dbt: DbtCliResource):
         """Execute dbt models, respecting dependency graph and incremental strategies.

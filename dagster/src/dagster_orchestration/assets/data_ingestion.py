@@ -19,7 +19,7 @@ from dagster_orchestration.config import DataIngestionSettings
 
 
 @asset(
-    key=AssetKey(["brnz", "continent_raw"]),
+    key=AssetKey(["brnz_continent_raw"]),
     description="Fetch continent reference data from Wikidata into brnz.continent_raw",
     group_name="default",
     compute_kind="python",
@@ -67,11 +67,11 @@ def fetch_continents_asset(context: AssetExecutionContext) -> Output[None]:
 
 
 @asset(
-    key=AssetKey(["brnz", "country_raw"]),
+    key=AssetKey(["brnz_country_raw"]),
     description="Fetch country reference data from Wikidata into brnz.country_raw",
     group_name="default",
     compute_kind="python",
-    deps=[AssetKey(["brnz", "continent_raw"])],
+    deps=[AssetKey(["brnz_continent_raw"])],
 )
 def fetch_countries_asset(context: AssetExecutionContext) -> Output[None]:
     """Execute the fetch_countries script from data_ingestion package.
@@ -118,11 +118,11 @@ def fetch_countries_asset(context: AssetExecutionContext) -> Output[None]:
 
 
 @asset(
-    key=AssetKey(["brnz", "airport_raw"]),
+    key=AssetKey(["brnz_airport_raw"]),
     description="Fetch airport reference data from Wikidata into brnz.airport_raw",
     group_name="default",
     compute_kind="python",
-    deps=[AssetKey(["brnz", "country_raw"])],
+    deps=[AssetKey(["brnz_country_raw"])],
 )
 def fetch_airports_asset(context: AssetExecutionContext) -> Output[None]:
     """Execute the fetch_airports script from data_ingestion package.
