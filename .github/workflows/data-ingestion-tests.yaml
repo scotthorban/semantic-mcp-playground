@@ -1,4 +1,4 @@
-name: Tests
+name: Data Ingestion Tests
 
 # Runs on pull requests. The release workflow also calls this file on pushes to main, so the
 # tests must pass on main before a release is created.
