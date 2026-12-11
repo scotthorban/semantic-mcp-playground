@@ -55,7 +55,7 @@ services:
       - DBT_DB_DATABASE=postgres
       - DBT_PROJECT_DIR=/dbt
       - DBT_PROFILES_DIR=/dbt
-      - DBT_TARGET=dev
+      - DBT_TARGET=local
     volumes:
       - ./dbt:/dbt:ro
       - ./data_ingestion:/data_ingestion:ro

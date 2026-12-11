@@ -110,7 +110,7 @@ class DbtSettings(BaseSettings):
 
     project_dir: str = "/dbt"
     profiles_dir: str = "/dbt"
-    target: str = "dev"
+    target: str = "local"
     db_host: str = "postgres"
     db_port: int = 5432
     db_user: str = "dbt_user"
