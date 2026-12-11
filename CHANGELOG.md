@@ -10,21 +10,24 @@ This project adheres to [semantic versioning](https://semver.org/).
 ### Added
 
 - Dagster orchestration service for manual pipeline execution via web UI at http://localhost:3000
-- `dagster_orchestration/` sub-project with Dagster assets for data ingestion and dbt models
+- `dagster_orchestration/` sub-project (Python >=3.14.6, managed with uv) with Dagster assets for data ingestion and dbt models
 - Postgres-backed Dagster metadata storage in dedicated `dagster` schema (Flyway migration `V20__Create_dagster_schema.sql`)
-- `dagster_user` database role with read-write access to `dagster` schema only
-- dbt-docs service for browsing data model documentation at http://localhost:8080
+- `dagster_user` database role with read-write access to `dagster` schema only (least-privilege)
+- `dbt-docs` service for browsing data model documentation at http://localhost:8080
 - Three Dagster jobs: `full_pipeline` (all assets), `data_ingestion_only` (fetchers only), `dbt_only` (dbt models only)
 - Asset-level error capture with retry capabilities via Dagster UI
 - Run history tracking with timestamps, duration, and status in Dagster metadata
+- Dagster-dbt integration automatically discovers dbt models from manifest and respects ref()/source() dependencies
+- Database role switching: Dagster uses `dagster_user` for metadata, `data_ingestion_user` for fetchers, `dbt_user` for dbt execution
+- `dagster_orchestration/AGENTS.md` documentation following established sub-project patterns
 
 ### Changed
 
 - Replaced automatic data ingestion and dbt execution with manual Dagster-triggered runs
-- Updated docker-compose.yaml to remove `data-ingestion` and `dbt` services (functionality moved to Dagster)
-- Modified service startup sequence: postgres → flyway-init → dagster_orchestration/dbt-docs/semantic_layer_server (parallel)
-- `dbt-docs` service no longer depends on `dbt` service completion; starts immediately after flyway-init
+- Modified service startup sequence: postgres → flyway-init → dagster/dbt-docs/semantic_layer_server (parallel)
+- `dbt-docs` service no longer depends on `dbt` service completion; starts immediately after flyway-init and generates docs on startup
 - `semantic_layer_server` now depends only on flyway-init, not on dbt completion
+- Data ingestion and dbt volumes mounted read-only into Dagster container for execution via subprocess/dagster-dbt
 
 ### Removed
 
