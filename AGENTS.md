@@ -39,16 +39,18 @@ query results.
 - `.github/workflows/` — `data-ingestion-tests.yaml` runs `uv run task tests` for `data_ingestion/` on pull
   requests, and `release.yaml` calls it on pushes to `main`. `semantic_layer_server-tests.yaml` runs
   `uv run task tests` for `semantic_layer_server/` on pull requests, and `release.yaml` calls it on pushes to
-  `main`. `version-check.yaml` fails pull requests to `main` that do not increment `VERSION`.
-  `release.yaml` creates the `v<VERSION>` tag and GitHub release after the tests pass, unless that
-  release already exists.
+  `main`. `dagster-tests.yaml` runs `uv run task tests` for `dagster_orchestration/` on pull requests, and
+  `release.yaml` calls it on pushes to `main`. `version-check.yaml` fails pull requests to `main` that do not
+  increment `VERSION`. `release.yaml` creates the `v<VERSION>` tag and GitHub release after the tests pass,
+  unless that release already exists.
 - `.idea/` — JetBrains IDE project files. Not relevant to behavior; do not edit as part of feature work.
 - There is no top-level `pyproject.toml`; `data_ingestion`, `dbt`, `dagster`, and `semantic_layer_server` are
   separate Python sub-projects that each own their packaging/tooling config. Do not add shared
   root-level Python config.
-- CI runs the `data_ingestion` and `semantic_layer_server` test tasks and the version checks. There are no
-  lint, build, or deploy workflows outside those tasks, and none for `dbt` or `dagster`, so check those locally (see
-  `data_ingestion/AGENTS.md`, `semantic_layer_server/AGENTS.md`, `dbt/AGENTS.md`, and `dagster_orchestration/AGENTS.md`).
+- CI runs the `data_ingestion`, `semantic_layer_server`, and `dagster_orchestration` test tasks and the
+  version checks. There are no lint, build, or deploy workflows outside those tasks, and none for `dbt`, so check
+  those locally (see `data_ingestion/AGENTS.md`, `semantic_layer_server/AGENTS.md`, `dbt/AGENTS.md`, and
+  `dagster_orchestration/AGENTS.md`).
 
 ## Service topology (docker-compose.yaml)
 
