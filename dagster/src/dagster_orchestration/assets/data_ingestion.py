@@ -5,18 +5,21 @@ fetcher scripts. Each asset executes a fetcher via subprocess with the
 data_ingestion_user database role.
 
 Assets execute in sequence: continents → countries → airports
+
+Asset keys are structured to match dbt source definitions (brnz/continent_raw, etc.)
+so that dagster-dbt can correctly resolve dependencies between ingestion and dbt models.
 """
 
 import subprocess
 import sys
 
-from dagster import AssetExecutionContext, Output, asset
+from dagster import AssetExecutionContext, AssetKey, Output, asset
 
 from dagster_orchestration.config import DataIngestionSettings
 
 
 @asset(
-    name="fetch_continents",
+    key=AssetKey(["brnz", "continent_raw"]),
     description="Fetch continent reference data from Wikidata into brnz.continent_raw",
     group_name="data_ingestion",
     compute_kind="python",
@@ -64,11 +67,11 @@ def fetch_continents_asset(context: AssetExecutionContext) -> Output[None]:
 
 
 @asset(
-    name="fetch_countries",
+    key=AssetKey(["brnz", "country_raw"]),
     description="Fetch country reference data from Wikidata into brnz.country_raw",
     group_name="data_ingestion",
     compute_kind="python",
-    deps=["fetch_continents"],
+    deps=[AssetKey(["brnz", "continent_raw"])],
 )
 def fetch_countries_asset(context: AssetExecutionContext) -> Output[None]:
     """Execute the fetch_countries script from data_ingestion package.
@@ -115,11 +118,11 @@ def fetch_countries_asset(context: AssetExecutionContext) -> Output[None]:
 
 
 @asset(
-    name="fetch_airports",
+    key=AssetKey(["brnz", "airport_raw"]),
     description="Fetch airport reference data from Wikidata into brnz.airport_raw",
     group_name="data_ingestion",
     compute_kind="python",
-    deps=["fetch_countries"],
+    deps=[AssetKey(["brnz", "country_raw"])],
 )
 def fetch_airports_asset(context: AssetExecutionContext) -> Output[None]:
     """Execute the fetch_airports script from data_ingestion package.
