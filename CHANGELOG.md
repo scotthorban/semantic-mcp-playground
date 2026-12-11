@@ -5,12 +5,19 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.9.1
+
+- Add Docker Compose resource constraints (memory limits and CPU share weighting) to all services for local development
+  safety.
+
 ## 0.9.0
 
-- Add Dagster orchestration service, including: 
-  - web UI available at http://localhost:3000
-  - add `dagster_orchestration/` sub-project (Python >=3.14.6, managed with uv) with Dagster assets for data ingestion and dbt models
-- Add Postgres-backed Dagster metadata storage in dedicated `dagster` schema (Flyway migration `V20__Create_dagster_schema.sql`)
+- Add Dagster orchestration service, including:
+    - web UI available at http://localhost:3000
+    - add `dagster_orchestration/` sub-project (Python >=3.14.6, managed with uv) with Dagster assets for data ingestion
+      and dbt models
+- Add Postgres-backed Dagster metadata storage in dedicated `dagster` schema (Flyway migration
+  `V20__Create_dagster_schema.sql`)
 - Added `dagster_user` database role with read-write access to `dagster` schema only (least-privilege)
 - Remove `data_ingestion` and `dbt` services from `docker-compose.yaml` as these are now manual Dagster-triggered runs
 
