@@ -239,7 +239,7 @@ wheels = [
 
 [[package]]
 name = "semantic-mcp-playground"
-version = "0.1.0"
+version = "0.9.3"
 source = { virtual = "." }
 
 [package.dev-dependencies]
