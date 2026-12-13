@@ -33,6 +33,7 @@ dev = [
     "pytest-cov>=4.1.0",
     "typing-extensions>=4.10.0",
     "anybadge>=1.14.0",
+    "pyyaml>=6.0.2",
     "ruff>=0.14.6",
     "ty>=0.0.56",
 ]
