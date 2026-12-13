@@ -30,19 +30,21 @@ query results.
   semantic layer context provided by the server, then submit it for validation and execution. The
   server validates queries for safety (no DDL, no data modification, single SELECT only) and
   executes read-only queries against the gold schema. See `semantic_layer_server/AGENTS.md`.
-- `VERSION` — the single repo-level version number (`MAJOR.MINOR.PATCH`, no prefix). It is the
-  source of truth for Git tags and GitHub releases. See Versioning under Cross-cutting conventions.
+- `pyproject.toml` — the root-level project configuration containing the single repo-level version
+  number in the `project.version` field (`MAJOR.MINOR.PATCH`, no prefix). It is the source of truth
+  for Git tags and GitHub releases. See Versioning under Cross-cutting conventions.
 - `CHANGELOG.md` — Keep a Changelog format, semantic versioning. Update when making
   user-visible changes to any sub-project.
-- `.github/pull_request_template.md` — PR checklist: tests added, `VERSION` incremented,
-  `CHANGELOG.md` updated. Treat these as required steps when opening a PR, not optional boilerplate.
+- `.github/pull_request_template.md` — PR checklist: tests added, version incremented in
+  `pyproject.toml`, `CHANGELOG.md` updated. Treat these as required steps when opening a PR, not
+  optional boilerplate.
 - `.github/workflows/` — `data-ingestion-tests.yaml` runs `uv run task tests` for `data_ingestion/` on pull
   requests, and `release.yaml` calls it on pushes to `main`. `semantic_layer_server-tests.yaml` runs
   `uv run task tests` for `semantic_layer_server/` on pull requests, and `release.yaml` calls it on pushes to
   `main`. `dagster-tests.yaml` runs `uv run task tests` for `dagster_orchestration/` on pull requests, and
   `release.yaml` calls it on pushes to `main`. `version-check.yaml` fails pull requests to `main` that do not
-  increment `VERSION`. `release.yaml` creates the `v<VERSION>` tag and GitHub release after the tests pass,
-  unless that release already exists.
+  increment the version in `pyproject.toml`. `release.yaml` creates the `v<VERSION>` tag and GitHub release
+  after the tests pass, unless that release already exists.
 - `.idea/` — JetBrains IDE project files. Not relevant to behavior; do not edit as part of feature work.
 - There is no top-level `pyproject.toml`; `data_ingestion`, `dbt`, `dagster`, and `semantic_layer_server` are
   separate Python sub-projects that each own their packaging/tooling config. Do not add shared
@@ -117,12 +119,15 @@ corresponding migrations under `flyway/init/` and keep consuming the same naming
     `DB_PASSWORD` environment variables for that service in `docker-compose.yaml` or locally.
 - **Changelog**: update `CHANGELOG.md` for any behaviour change in `data_ingestion` or the schema,
   following the existing Keep a Changelog / semver style already used in the file. Each release
-  needs a `## <VERSION>` heading (for example `## 0.2.0`) that matches `VERSION`. The release
-  workflow uses that section as the GitHub release notes and fails if it is missing or empty.
-- **Versioning**: the repo version in `VERSION` is the only release version. Increment it using
-  semver in every PR that makes a functional change. `version-check.yaml` enforces this for PRs
-  to `main`. Do not bump `data_ingestion/pyproject.toml`; its `version` stays `0.1.0` as a fixed
-  placeholder and does not track releases.
+  needs a `## <VERSION>` heading (for example `## 0.2.0`) that matches the version in
+  `pyproject.toml`. The release workflow uses that section as the GitHub release notes and fails if
+  it is missing or empty.
+- **Versioning**: the repo version in the root `pyproject.toml` file's `project.version` field is
+  the only release version. Increment it using semver in every PR that makes a functional change.
+  `version-check.yaml` enforces this for PRs to `main`. Do not bump sub-project
+  `pyproject.toml` versions in `data_ingestion`, `semantic_layer_server`, or
+  `dagster_orchestration`; their `version` fields stay at `0.1.0` as fixed placeholders and do not
+  track releases.
 - **Line endings**: `.gitattributes` enforces LF line endings on all text files. Don't introduce
   CRLF.
 - **Local-first**: this project assumes a local Docker Compose stack. Don't add cloud-specific

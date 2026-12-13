@@ -29,12 +29,11 @@ packages = ["src/dagster_orchestration"]
 [dependency-groups]
 dev = [
     "taskipy>=1.12.2",
-    "pre-commit>=3.6.0",
-    "detect-secrets>=1.4.0",
     "pytest>=8.0.0",
     "pytest-cov>=4.1.0",
     "typing-extensions>=4.10.0",
     "anybadge>=1.14.0",
+    "pyyaml>=6.0.2",
     "ruff>=0.14.6",
     "ty>=0.0.56",
 ]
@@ -85,11 +84,6 @@ skip-magic-trailing-comma = false
 line-ending = "auto"
 
 [tool.taskipy.tasks]
-install-hooks = { cmd = "pre-commit install --hook-type pre-commit --hook-type commit-msg", help = "Install all pre-commit hooks" }
-
-detect-secrets-scan = { cmd = "detect-secrets scan --baseline .secrets.baseline.json", help = """Updates the .secrets.baseline.json file with any newly detected secrets""" }
-audit-secrets = { cmd = "detect-secrets audit .secrets.baseline.json", help = """Runs a command line tool to allow the user to manually flag detected secrets as false positives""" }
-
 unit = { cmd = "pytest -v tests/unit --show-capture=no --disable-pytest-warnings --junitxml=reports/unit-tests.xml", help = "Run unit tests" }
 coverage = { cmd = "pytest --cov src tests/unit --cov-config=.coveragerc --cov-report term-missing --cov-fail-under=80 --cov-report xml:reports/coverage.xml", help = "Run unit test coverage" }
 check-lint = { cmd = "ruff check; ruff check --output-file reports/ruff.json --output-format json", help = "Run ruff linter" }

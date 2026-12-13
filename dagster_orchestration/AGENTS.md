@@ -81,7 +81,8 @@ defs = Definitions(
 - **Python version**: `>=3.14.6`. Managed with `uv`; always use `uv sync` / `uv run`, not `pip`
   or a manually activated venv.
 - **Versioning**: do not change the `version` in `pyproject.toml`. It stays at `0.1.0`. Releases
-  are versioned at repo level in `../VERSION`, which is bumped in each PR (see `../AGENTS.md`).
+  are versioned at repo level in the root `../pyproject.toml` file's `project.version` field, which
+  is bumped in each PR (see `../AGENTS.md`).
 - **Config is env-driven**: never hard-code DB host/credentials or Dagster storage settings in
   code; add new settings as fields on the existing settings classes instead.
 - **Docstrings**: Google-style, required on public modules/functions/classes (ruff's `D` rules are

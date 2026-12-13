@@ -1,0 +1,30 @@
+[project]
+name = "semantic_mcp_playground"
+version = "0.9.3"
+description = "A fully local, Docker-Compose-managed data pipeline exploring how scraping, orchestration, data modelling, semantic layers, and MCP servers fit together in practice."
+readme = "README.md"
+requires-python = ">=3.14.6"
+
+[tool.uv]
+required-version = ">=0.5.0"
+
+[dependency-groups]
+dev = [
+    "prek>=0.3.0",
+    "detect-secrets>=1.5.0",
+    "taskipy>=1.12.2",
+]
+
+[tool.taskipy.tasks]
+# Pre-commit hooks installation
+install-hooks = { cmd = "prek install --hook-type pre-commit --hook-type commit-msg", help = "Install pre-commit hooks for the entire repository (run once from root)" }
+
+# Secret scanning tasks
+detect-secrets-scan = { cmd = "detect-secrets scan --baseline .secrets.baseline.json", help = "Update the .secrets.baseline.json file with any newly detected secrets" }
+audit-secrets = { cmd = "detect-secrets audit .secrets.baseline.json", help = "Interactively review and mark detected secrets as false positives" }
+
+# Convenience tasks to run subproject tests from root
+test-data-ingestion = { cmd = "cd data_ingestion && uv run task tests && cd ..", help = "Run data_ingestion test suite" }
+test-semantic-layer = { cmd = "cd semantic_layer_server && uv run task tests && cd ..", help = "Run semantic_layer_server test suite" }
+test-dagster = { cmd = "cd dagster_orchestration && uv run task tests && cd ..", help = "Run dagster_orchestration test suite" }
+test-all = { cmd = "task test-data-ingestion && task test-semantic-layer && task test-dagster", help = "Run all subproject test suites sequentially" }

@@ -9,35 +9,35 @@ permissions:
 
 jobs:
   version-incremented:
-    name: VERSION is incremented
+    name: Version is incremented in pyproject.toml
     runs-on: ubuntu-latest
     steps:
       - name: Check out pull request
         uses: actions/checkout@v7
 
-      - name: Compare VERSION with the base branch
+      - name: Compare version in pyproject.toml with the base branch
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
 
-          new_version="$(tr -d '[:space:]' < VERSION)"
+          new_version="$(grep -E '^version = ' pyproject.toml | cut -d'"' -f2)"
           if [[ ! "$new_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error file=VERSION::'$new_version' is not a MAJOR.MINOR.PATCH version."
+            echo "::error file=pyproject.toml::'$new_version' is not a MAJOR.MINOR.PATCH version."
             exit 1
           fi
 
           git fetch --no-tags --depth=1 origin "$BASE_REF"
-          if ! base_version="$(git show FETCH_HEAD:VERSION 2>/dev/null)"; then
-            echo "Base branch '$BASE_REF' has no VERSION file yet, so there is nothing to compare against."
+          if ! base_pyproject="$(git show FETCH_HEAD:pyproject.toml 2>/dev/null)"; then
+            echo "Base branch '$BASE_REF' has no pyproject.toml file yet, so there is nothing to compare against."
             exit 0
           fi
-          base_version="$(printf '%s' "$base_version" | tr -d '[:space:]')"
+          base_version="$(echo "$base_pyproject" | grep -E '^version = ' | cut -d'"' -f2)"
 
           highest="$(printf '%s\n%s\n' "$base_version" "$new_version" | sort -V | tail -n 1)"
           if [[ "$new_version" == "$base_version" || "$highest" != "$new_version" ]]; then
-            echo "::error file=VERSION::VERSION must be incremented. The base branch has '$base_version' and this pull request has '$new_version'."
+            echo "::error file=pyproject.toml::Version must be incremented. The base branch has '$base_version' and this pull request has '$new_version'."
             exit 1
           fi
 
-          echo "VERSION changed from $base_version to $new_version."
+          echo "Version changed from $base_version to $new_version."
