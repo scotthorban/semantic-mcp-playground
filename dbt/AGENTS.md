@@ -173,7 +173,7 @@ first. Do not rely on dbt's default table/view materializations to create it.
   sub-projects intentionally differ. `dbt-postgres` is pinned to an exact version in
   `pyproject.toml`; `uv.lock` is committed.
 - **Versioning**: do not change the `version` in `pyproject.toml`. Releases are versioned at repo
-  level in `../VERSION`.
+  level in the root `../pyproject.toml` file's `project.version` field.
 - **Tests**: use `data_tests:` (not the deprecated `tests:` key).
 - **Unit test `expect:` fixture formatting** (`models/slvr_l1/_slvr_l1__models.yml`,
   `models/slvr_l2/_slvr_l2__models.yml`, and any future `unit_tests:` blocks): within

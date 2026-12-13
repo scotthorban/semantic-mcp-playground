@@ -5,6 +5,15 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 0.9.3
+
+- Add project-root level `pyproject.toml` file storing repo-wide tooling e.g. secrets scanning, pre-commit hooks (via
+  `prek`) and uv taskipy tasks for running subproject test suites.
+- Remove `VERSION` file.
+- Remove `detect-secrets` and `pre-commit` from python subprojects.
+- Update PR template, AGENTS.md and GitHub Actions workflows to reference `pyproject.toml` version instead of `VERSION`
+  file.
+
 ## 0.9.2
 
 - Rename data ingestion uv project name from `data-ingestion` to `data_ingestion` for consistency with other

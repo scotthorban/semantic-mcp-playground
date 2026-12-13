@@ -70,7 +70,8 @@ revision in `[tool.uv.sources]` in `pyproject.toml`). Use this logger, not `logg
 - **Python version**: `>=3.14.6`. Managed with `uv`; always use `uv sync` / `uv run`, not `pip`
   or a manually activated venv.
 - **Versioning**: do not change the `version` in `pyproject.toml`. It stays at `0.1.0`. Releases
-  are versioned at repo level in `../VERSION`, which is bumped in each PR (see `../AGENTS.md`).
+  are versioned at repo level in the root `../pyproject.toml` file's `project.version` field, which
+  is bumped in each PR (see `../AGENTS.md`).
 - **No ORM**: use SQLAlchemy Core via `db.py`'s `bronze_table()`/`truncate_and_load()` helpers for
   any new bronze table rather than hand-rolling a new table class.
 - **Config is env-driven**: never hard-code DB host/credentials or SPARQL endpoint settings in
