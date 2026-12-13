@@ -1,12 +1,13 @@
-## semantic-mcp-playground
+# semantic-mcp-playground
 
-### 1. Description
+## 1. Description
 
 A fully local, Docker-Compose-managed data pipeline exploring how scraping, orchestration, data modelling,
-semantic layers, and MCP servers fit together. The pipeline implements a medallion architecture
-(bronze → silver → gold) and exposes the gold layer through a FastMCP-based natural language query interface.
+semantic layers, and MCP servers fit together. The pipeline implements a medallion architecture (bronze → silver → gold)
+and exposes the gold layer through a FastMCP-based natural language query interface.
 
 **Components:**
+
 - **Postgres database** with Flyway-managed schema migrations for all medallion layers (bronze, silver, gold)
 - **Dagster orchestration** (Python 3.14.6): Dagster-based service providing manual pipeline execution via
   web UI. Coordinates data ingestion fetchers and dbt transformations with run history tracking and retry
@@ -21,9 +22,24 @@ semantic layers, and MCP servers fit together. The pipeline implements a medalli
   and executes SQL queries against the gold layer. MCP clients use their own LLM to generate SQL based on
   semantic layer context (supports any MCP client: Kiro, Claude Desktop, etc.)
 
-See `AGENTS.md` for detailed architecture documentation and sub-project `README.md` files for component-specific details.
+See `AGENTS.md` for detailed architecture documentation and sub-project `README.md` files for component-specific
+details.
 
-### 2. Local Run
+## 2. Local Run
+
+### 2.1 Pre-requisites
+
+Ensure the following software is installed for running the playground locally:
+
+- [Docker](https://www.docker.com/) (Desktop or CLI)
+- [git](https://git-scm.com/)
+- An AI assistant with the ability to connect to MCP servers
+
+For development, also install the following:
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+
+### 2.2 Start All Services via Docker Compose
 
 ```shell
 # Start all services (postgres, migrations, Dagster, dbt-docs, semantic layer server)
@@ -36,31 +52,35 @@ docker compose down
 docker compose down -v --remove-orphans
 ```
 
-After startup, access:
+The initialisation of the postgres database will occur automatically, as will the flyway migrations. From there, the
+following services are available via localhost:
+
 - **Dagster UI**: http://localhost:3000 — trigger and monitor data pipelines
-- **dbt Docs**: http://localhost:8080 — browse data model documentation
+- **dbt Docs**: http://localhost:8080 — browse data model documentation and lineage
 - **Semantic Layer Server**: http://localhost:8000 — MCP server for natural language queries
 
-### 3. Manual Pipeline Execution
+### 2.3 Execute Pipeline via Dagster UI
 
-The data pipeline no longer runs automatically on startup. To populate the database:
+To populate the database tables:
 
 1. Open the Dagster UI at http://localhost:3000
-2. Navigate to "Assets" in the sidebar
-3. Click "Materialize all" to execute the full pipeline, or
-4. Select individual assets (fetchers or dbt models) and click "Materialize"
+2. Navigate to "Lineage" in the sidebar
+3. Click the "Materialize all" button in the top right corner to execute the full pipeline, or
+4. Right-click individual assets or groups and click "Materialize"
 
 The pipeline executes in dependency order:
+
 - `fetch_continents` → `fetch_countries` → `fetch_airports` (populate bronze layer)
 - dbt models (transform bronze → silver → gold layers)
 
 Run history, logs, and error details are visible in the Dagster UI.
 
-### 4. Connecting an AI Assistant to the Semantic Layer Server
+## 2.4. Connecting an AI Assistant to the Semantic Layer Server
 
 The semantic layer server runs as a stdio-based FastMCP server. To connect an AI assistant:
 
 **Prerequisites:**
+
 - The full pipeline must be running: `docker compose up --build` completes successfully
 
 **Using Kiro or other MCP clients:**
@@ -74,31 +94,76 @@ The semantic layer server follows a bring-your-own-LLM (BYOLLM) architecture:
 5. Results are returned to the client
 
 **Available MCP tools:**
+
 - `execute_sql(sql: str)` — Validates and executes SQL provided by the client
 - `get_schema()` — Returns semantic layer schema (entities, relationships, measures)
 
-**Example MCP client configuration:**
+See this project's pre-configured mcp server for Kiro at [mcp.json](.kiro/settings/mcp.json). Other AI assistants will
+require different configuration to connect to the MCP server.
 
-```json
-{
-  "mcpServers": {
-    "semantic-layer": {
-      "command": "docker",
-      "args": [
-        "run",
-        "--rm",
-        "-i",
-        "--network", "semantic-mcp-playground_default",
-        "-e", "DB_HOST=postgres",
-        "-e", "DB_PORT=5432",
-        "-e", "DB_USER=mcp_user",
-        "-e", "DB_PASSWORD=mcp_user",
-        "-e", "DB_DATABASE=postgres",
-        "semantic-mcp-playground-semantic_layer_server"
-      ]
-    }
-  }
-}
-```
+An example prompt to query the data model might be:
+
+> Use the connected MCP server to tell me which European countries have the top 5 most airports.
+
+The AI assistant will call the `get_schema` tool via MCP, its LLM will translate the user's query from natural language
+to SQL, then the AI assistant will call the `execute_sql` tool via MCP to obtain the results.
 
 See `semantic_layer_server/README.md` for detailed configuration options and examples.
+
+## 3. Development
+
+### 3.1 Initialisation
+
+Use uv to create virtual environments within each of the python-managed subprojects:
+
+```shell
+# Dagster initial setup
+cd dagster_orchestration
+uv venv --python 3.14
+uv run task tests
+cd ..
+
+# Data Ingestion initial setup
+cd data_ingestion
+uv venv --python 3.14
+uv run task tests
+cd ..
+
+# dbt initial setup
+cd dbt
+uv venv --python 3.13
+dbt build # Will fail if dagster materializations have not loaded data to bronze tables
+cd ..
+
+# Semantic Layer Server setup
+cd semantic_layer_server
+uv venv --python 3.14
+uv run task tests
+cd ..
+
+# Parent uv project setup
+uv venv --python 3.14
+# Install prek pre-commit hooks
+uv run task install-hooks
+uv run task test-all
+```
+
+### 3.2 Agentic development
+
+The top-level project and subprojects are set up for agentic development following the [agents.md](https://agents.md/)
+manifesto. Many AI assistants will load these steering instructions as context automatically.
+
+For [Kiro](https://kiro.dev/) IDE or CLI users, a custom [developer](.kiro/agents/developer.json) agent will
+be automatically available within this workspace. This agent comes with a pre-defined set of permissions for agentic
+development and explicitly loads all `AGENTS.md` files to ensure full project context is provided.
+
+See the `AGENTS.md` and `README.md` files within each subproject for a more detailed explanation of each subproject.
+
+### 3.3 GitHub
+
+If a new feature, task or bug is required, open an issue
+with [GitHub issues](https://github.com/scotthorban/semantic-mcp-playground/issues). Once the issue has been created,
+use the "create a branch" option then follow the instructions.
+
+When development for the issue is complete, raise a GitHub Pull Request with the target branch set to `main` and review
+all code before merging. 

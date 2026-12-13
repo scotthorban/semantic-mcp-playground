@@ -25,7 +25,7 @@ reads/writes tables defined here; it never creates or alters schema itself.
   numeric order by Flyway, tracked via Flyway's own schema history table. Current history:
     - `V01` — creates the four medallion schemas: `brnz`, `slvr_l1`, `slvr_l2`, `gold`.
     - `V02`, `V03` — create `brnz.airport_raw` and `brnz.country_raw`, each with a `source TEXT
-    NOT NULL DEFAULT 'wikidata'` column.
+      NOT NULL DEFAULT 'wikidata'` column.
     - `V04` — drops the `DEFAULT 'wikidata'` on those `source` columns, pushing the responsibility
       for supplying the source onto the caller instead of the schema.
     - `V05` — creates `brnz.continent_raw`, already without a default on `source` (i.e. new tables
@@ -38,6 +38,21 @@ reads/writes tables defined here; it never creates or alters schema itself.
       IDENTITY`: dbt supplies the exact `record_id` of the source bronze row (1:1 lineage), rather
       than Postgres generating an independent value. See `../dbt/AGENTS.md` for how these tables
       are populated.
+    - `V10`–`V14` — create `slvr_l2` tables: `airport`, `continent`, `country`,
+      `country_continent` (bridge table), and `continent_name_mapping`. These tables store
+      deduplicated, normalized entity data. See `../dbt/AGENTS.md` for how they are populated.
+    - `V15`–`V18` — create `gold` layer tables: `continent`, `country`, `country_continent`, and
+      `airport`. These form the final dimensional model exposed by the `semantic_layer_server` for
+      natural language queries.
+    - `V19` — creates the four service-specific database roles (`data_ingestion_user`, `dbt_user`,
+      `mcp_user`, `dagster_user`) and grants them least-privilege access to their respective
+      schemas. Sets up default privileges so future tables automatically inherit the correct
+      permissions. See "Database Roles and Permissions" under `../AGENTS.md` for the full
+      access control model.
+    - `V20` — creates the `dagster` schema for Dagster orchestration metadata (run history, event
+      logs) and grants read-write access to `dagster_user`.
+    - `V21` — sets the `search_path` for `dagster_user` to prioritize the `dagster` schema,
+      allowing Dagster to operate without schema-qualifying every table reference.
 
 ## The bronze table shape
 

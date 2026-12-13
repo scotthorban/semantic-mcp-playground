@@ -12,8 +12,9 @@ data into tables that Flyway has already created.
 ### 2. Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) with Compose, to run Postgres and the Flyway migrations.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/), to install dbt and run it locally. uv downloads Python 3.13 for you if you don't have it.
-- A running database with the bronze tables created. From the repository root:
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), to install dbt and run it locally. uv downloads Python
+  3.13 for you if you don't have it.
+- A running database with the bronze tables created and populated. From the repository root:
   ```shell
   docker compose up --build        # postgres, flyway migrations, data ingestion, dbt
   ```

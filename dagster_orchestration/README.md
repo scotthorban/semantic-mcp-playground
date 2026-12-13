@@ -22,10 +22,8 @@ for dbt model execution (read access to `brnz`, write access to `slvr_l1`, `slvr
 
 ```shell
 # Install dependencies using uv
+uv venv --python 3.14
 uv sync --all-extras
-
-# Install pre-commit hooks
-uv run task install-hooks
 
 # View other uv tasks
 uv run task --list
@@ -38,36 +36,36 @@ groups: Dagster metadata storage, data ingestion execution, and dbt execution.
 
 #### Dagster Metadata Storage Configuration
 
-| Variable                   | Default     | Description                                                |
-|----------------------------|-------------|------------------------------------------------------------|
-| `DAGSTER_POSTGRES_HOST`    | `localhost` | Postgres host for Dagster metadata                         |
-| `DAGSTER_POSTGRES_PORT`    | `5432`      | Postgres port for Dagster metadata                         |
-| `DAGSTER_POSTGRES_USER`    | `postgres`  | Postgres user for Dagster metadata (uses `dagster_user`)   |
-| `DAGSTER_POSTGRES_PASSWORD`| `postgres`  | Postgres password for Dagster metadata                     |
-| `DAGSTER_POSTGRES_DB`      | `postgres`  | Postgres database name for Dagster metadata                |
+| Variable                    | Default     | Description                                              |
+|-----------------------------|-------------|----------------------------------------------------------|
+| `DAGSTER_POSTGRES_HOST`     | `localhost` | Postgres host for Dagster metadata                       |
+| `DAGSTER_POSTGRES_PORT`     | `5432`      | Postgres port for Dagster metadata                       |
+| `DAGSTER_POSTGRES_USER`     | `postgres`  | Postgres user for Dagster metadata (uses `dagster_user`) |
+| `DAGSTER_POSTGRES_PASSWORD` | `postgres`  | Postgres password for Dagster metadata                   |
+| `DAGSTER_POSTGRES_DB`       | `postgres`  | Postgres database name for Dagster metadata              |
 
 #### Data Ingestion Execution Configuration
 
-| Variable                        | Default     | Description                                              |
-|---------------------------------|-------------|----------------------------------------------------------|
-| `DATA_INGESTION_DB_HOST`        | `localhost` | Postgres host for data ingestion fetchers                |
-| `DATA_INGESTION_DB_PORT`        | `5432`      | Postgres port for data ingestion fetchers                |
-| `DATA_INGESTION_DB_USER`        | `postgres`  | Postgres user for fetchers (uses `data_ingestion_user`)  |
-| `DATA_INGESTION_DB_PASSWORD`    | `postgres`  | Postgres password for data ingestion fetchers            |
-| `DATA_INGESTION_DB_DATABASE`    | `postgres`  | Postgres database name for data ingestion fetchers       |
+| Variable                     | Default     | Description                                             |
+|------------------------------|-------------|---------------------------------------------------------|
+| `DATA_INGESTION_DB_HOST`     | `localhost` | Postgres host for data ingestion fetchers               |
+| `DATA_INGESTION_DB_PORT`     | `5432`      | Postgres port for data ingestion fetchers               |
+| `DATA_INGESTION_DB_USER`     | `postgres`  | Postgres user for fetchers (uses `data_ingestion_user`) |
+| `DATA_INGESTION_DB_PASSWORD` | `postgres`  | Postgres password for data ingestion fetchers           |
+| `DATA_INGESTION_DB_DATABASE` | `postgres`  | Postgres database name for data ingestion fetchers      |
 
 #### dbt Execution Configuration
 
-| Variable           | Default     | Description                                        |
-|--------------------|-------------|----------------------------------------------------|
-| `DBT_DB_HOST`      | `localhost` | Postgres host for dbt models                       |
-| `DBT_DB_PORT`      | `5432`      | Postgres port for dbt models                       |
-| `DBT_DB_USER`      | `postgres`  | Postgres user for dbt (uses `dbt_user`)            |
-| `DBT_DB_PASSWORD`  | `postgres`  | Postgres password for dbt models                   |
-| `DBT_DB_DATABASE`  | `postgres`  | Postgres database name for dbt models              |
-| `DBT_PROJECT_DIR`  | `/dbt`      | Path to dbt project directory (Docker only)        |
-| `DBT_PROFILES_DIR` | `/dbt`      | Path to dbt profiles directory (Docker only)       |
-| `DBT_TARGET`       | `local`     | dbt target environment (local/dev/prod)            |
+| Variable           | Default     | Description                                  |
+|--------------------|-------------|----------------------------------------------|
+| `DBT_DB_HOST`      | `localhost` | Postgres host for dbt models                 |
+| `DBT_DB_PORT`      | `5432`      | Postgres port for dbt models                 |
+| `DBT_DB_USER`      | `postgres`  | Postgres user for dbt (uses `dbt_user`)      |
+| `DBT_DB_PASSWORD`  | `postgres`  | Postgres password for dbt models             |
+| `DBT_DB_DATABASE`  | `postgres`  | Postgres database name for dbt models        |
+| `DBT_PROJECT_DIR`  | `/dbt`      | Path to dbt project directory (Docker only)  |
+| `DBT_PROFILES_DIR` | `/dbt`      | Path to dbt profiles directory (Docker only) |
+| `DBT_TARGET`       | `local`     | dbt target environment (local/dev/prod)      |
 
 ### 4. Usage
 
@@ -90,8 +88,8 @@ Three pre-defined jobs are available:
 
 **To execute a job:**
 
-1. Navigate to "Assets" in the sidebar
-2. Click "Materialize all" to execute the full pipeline, or select specific asset groups
+1. Navigate to "Lineage" in the sidebar
+2. Click "Materialize all" to execute the full pipeline, or select specific assets/groups
 3. Monitor execution in real-time with live logs and status updates
 4. View run history in the "Runs" tab
 
@@ -190,13 +188,5 @@ new_job = define_asset_job(
 ```
 
 Register in `definitions.py` under the `jobs` list.
-
-### 10. Future Enhancements
-
-- **Scheduled Runs**: Add Dagster schedules for automatic daily/weekly pipeline execution (cron-based triggers)
-- **Sensors**: Monitor bronze layer for new data and trigger dbt transformations automatically (event-driven execution)
-- **Partitioned Assets**: Support date-based partitioning for incremental data loads (backfilling historical data)
-- **Asset Checks**: Add data quality checks that run after asset materialization (row counts, null checks, constraint
-  validation)
 
 See `dagster_orchestration/AGENTS.md` for implementation details and coding standards.

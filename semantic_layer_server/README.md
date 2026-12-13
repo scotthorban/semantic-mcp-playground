@@ -70,7 +70,7 @@ docker compose up --build
 
 ### 5. Client Workflow
 
-The  follows a bring-your-own-LLM (BYOLLM) architecture. MCP clients use their own LLM to perform
+The follows a bring-your-own-LLM (BYOLLM) architecture. MCP clients use their own LLM to perform
 text-to-SQL translation, then submit the SQL to the server for validation and execution.
 
 #### Workflow Steps
@@ -141,7 +141,10 @@ Validates and executes SQL provided by MCP clients.
 {
   "error": "Descriptive error message",
   "sql": "SELECT ...",
-  "validation_errors": ["DROP", "TRUNCATE"]
+  "validation_errors": [
+    "DROP",
+    "TRUNCATE"
+  ]
 }
 ```
 
@@ -159,10 +162,18 @@ Returns the semantic layer schema definition as JSON for the client's LLM to use
       "name": "continent",
       "table_name": "gold.continent",
       "description": "...",
-      "primary_key": ["continent_id"],
-      "columns": [...],
-      "relationships": [...],
-      "measures": [...]
+      "primary_key": [
+        "continent_id"
+      ],
+      "columns": [
+        ...
+      ],
+      "relationships": [
+        ...
+      ],
+      "measures": [
+        ...
+      ]
     }
   ]
 }
@@ -174,7 +185,7 @@ MCP clients can query continents, countries, and airports in the gold schema. He
 clients might generate:
 
 - **Count countries per continent:** `SELECT continent_id, COUNT(*) FROM gold.country_continent GROUP BY continent_id`
-- **Top 5 most populous countries:** `SELECT country_name, population FROM gold.country ORDER BY population DESC LIMIT 5`
+- **Top 5 most populous countries:**`SELECT country_name, population FROM gold.country ORDER BY population DESC LIMIT 5`
 - **US airports:** `SELECT COUNT(*) FROM gold.airport WHERE country_code = 'US'`
 - **Continents with >1B population:** `SELECT continent_id FROM gold.continent WHERE population > 1000000000`
 - **Airports in France:** `SELECT airport_name FROM gold.airport WHERE country_code = 'FR'`

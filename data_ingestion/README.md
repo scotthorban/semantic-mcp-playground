@@ -7,11 +7,12 @@
 ![](data_ingestion/docs/img/ty.svg)
 ![](data_ingestion/docs/img/release.svg)
 
-
 ### 1. Description
+
 Utilities to fetch data from various sources such as wikidata and ingest them into the semantic mcp playground db.
 
 ### 2. Installation
+
 ```shell
 # Install dependencies using uv
 uv sync --all-extras
@@ -50,20 +51,18 @@ service.
 Configuration is environment-driven (via `pydantic-settings`), so no code changes are needed to
 point at a different database:
 
-| Variable | Default | Description |
-|---|---|---|
-| `DB_HOST` | `localhost` | Postgres host |
-| `DB_PORT` | `5432` | Postgres port |
-| `DB_USER` | `postgres` | Postgres user |
-| `DB_PASSWORD` | `postgres` | Postgres password |
-| `DB_DATABASE` | `postgres` | Postgres database name |
-| `WIKIDATA_ENDPOINT_URL` | `https://query.wikidata.org/sparql` | SPARQL endpoint to query |
-| `WIKIDATA_TIMEOUT_SECONDS` | `30.0` | Per-request HTTP timeout |
-| `WIKIDATA_RETRY_ATTEMPTS` | `3` | Max attempts per query, with exponential backoff |
-| `WIKIDATA_RETRY_BACKOFF_SECONDS` | `1.0` | Base backoff delay between retries |
+| Variable                         | Default                             | Description                                      |
+|----------------------------------|-------------------------------------|--------------------------------------------------|
+| `DB_HOST`                        | `localhost`                         | Postgres host                                    |
+| `DB_PORT`                        | `5432`                              | Postgres port                                    |
+| `DB_USER`                        | `postgres`                          | Postgres user                                    |
+| `DB_PASSWORD`                    | `postgres`                          | Postgres password                                |
+| `DB_DATABASE`                    | `postgres`                          | Postgres database name                           |
+| `WIKIDATA_ENDPOINT_URL`          | `https://query.wikidata.org/sparql` | SPARQL endpoint to query                         |
+| `WIKIDATA_TIMEOUT_SECONDS`       | `30.0`                              | Per-request HTTP timeout                         |
+| `WIKIDATA_RETRY_ATTEMPTS`        | `3`                                 | Max attempts per query, with exponential backoff |
+| `WIKIDATA_RETRY_BACKOFF_SECONDS` | `1.0`                               | Base backoff delay between retries               |
 
 When run via `docker compose up` at the repository root, a single `fetch-all` service runs all
 three fetchers in sequence (continents, then countries, then airports) once the Flyway migrations
 complete.
-
-
