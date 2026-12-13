@@ -8,32 +8,7 @@ and exposes the gold layer through a FastMCP-based natural language query interf
 
 ### Architecture Overview
 
-```mermaid
-graph TB
-    WIKIDATA[Wikidata<br/>SPARQL API]
-    CLIENT[AI Assistant<br/>MCP Client]
-
-    subgraph "Docker Compose Stack"
-        DAGSTER[Dagster Orchestration<br/>Web UI :3000<br/>Pipeline execution & monitoring]
-        DBT_DOCS[dbt Documentation<br/>:8080<br/>Model docs & lineage]
-        MCP[Semantic Layer Server<br/>FastMCP :8000<br/>Natural language queries]
-        DB[(PostgreSQL<br/>Medallion Architecture<br/>Bronze → Silver → Gold)]
-    end
-
-    WIKIDATA -->|Fetch reference data| DAGSTER
-    DAGSTER -->|Ingest & transform| DB
-    DB -.->|Documents| DBT_DOCS
-    CLIENT <-->|MCP protocol| MCP
-    MCP -->|Query gold layer| DB
-
-    classDef external fill:#FF6B6B,stroke:#fff,stroke-width:2px,color:#fff
-    classDef service fill:#50C878,stroke:#fff,stroke-width:2px,color:#fff
-    classDef database fill:#326CE5,stroke:#fff,stroke-width:2px,color:#fff
-
-    class WIKIDATA,CLIENT external
-    class DAGSTER,DBT_DOCS,MCP service
-    class DB database
-```
+![](img/semantic-mcp-playground_architecture_transparent.svg)
 
 ### Components
 
