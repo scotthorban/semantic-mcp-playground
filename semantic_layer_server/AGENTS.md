@@ -1,4 +1,4 @@
-# AGENTS.md — 
+# AGENTS.md —
 
 Instructions for AI assistants working in this sub-project. Scope: `/` only. For
 human-oriented documentation see `/README.md`. For how this sub-project fits into the wider
@@ -8,8 +8,8 @@ repo see `../AGENTS.md`.
 
 A FastMCP-based Model Context Protocol server that validates and executes SQL queries against the
 gold-layer dimensional model. The server exposes the semantic layer schema to MCP clients, which
-use their own LLM to perform text-to-SQL translation. The server validates generated SQL for safety
-(no DDL, no data modification, single SELECT only), and executes read-only queries against the
+use their own LLM to perform text-to-SQL translation. The server validates generated SQL for safety (no DDL, no data
+modification, single SELECT only), and executes read-only queries against the
 Postgres gold schema.
 
 The service runs as the `mcp_user` database role, which has read-only access to the `gold` schema

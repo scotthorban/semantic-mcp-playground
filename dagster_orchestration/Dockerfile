@@ -16,19 +16,17 @@ COPY dagster_orchestration/src ./src
 # Sync dependencies and install the package (excluding dev dependencies)
 RUN uv sync --frozen --no-dev
 
-# Install data_ingestion dependencies into the venv (not as editable package)
-# This allows data_ingestion to be imported from the volume mount at runtime
-COPY data_ingestion/pyproject.toml /tmp/data_ingestion/
-COPY data_ingestion/uv.lock /tmp/data_ingestion/
+# Install data_ingestion dependencies into the venv
+# Copy the full data_ingestion project to allow uv to resolve dependencies from pyproject.toml
+COPY data_ingestion/pyproject.toml data_ingestion/uv.lock /tmp/data_ingestion/
+COPY data_ingestion/README.md /tmp/data_ingestion/
+COPY data_ingestion/src /tmp/data_ingestion/src
 
+# Install data_ingestion package and all its dependencies (including common-py from git)
+# This installs the package into dagster's venv, but since the source is volume-mounted,
+# the runtime will use the mounted version
 WORKDIR /tmp/data_ingestion
-RUN uv pip install --python /app/.venv/bin/python --no-deps \
-    "sqlalchemy>=2.0.36" \
-    "psycopg[binary]>=3.2.3" \
-    "pydantic>=2.9.2" \
-    "pydantic-settings>=2.6.1" \
-    "requests>=2.32.3" \
-    "tenacity>=9.0.0"
+RUN uv pip install --python /app/.venv/bin/python .
 
 # Return to app directory
 WORKDIR /app

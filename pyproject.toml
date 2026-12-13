@@ -1,6 +1,6 @@
 [project]
 name = "semantic_mcp_playground"
-version = "0.9.3"
+version = "1.0.0"
 description = "A fully local, Docker-Compose-managed data pipeline exploring how scraping, orchestration, data modelling, semantic layers, and MCP servers fit together in practice."
 readme = "README.md"
 requires-python = ">=3.14.6"

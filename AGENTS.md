@@ -111,12 +111,12 @@ corresponding migrations under `flyway/init/` and keep consuming the same naming
       store run history, event logs, and metadata. Created by Flyway migration `V20`.
     - `mcp_user` — read-only access to `gold` schema (tables and views). Used by the
       `semantic_layer_server` to expose the gold layer for semantic queries.
-  - Flyway continues running as the `postgres` superuser (required for schema DDL and migrations).
-    Each service role has only the permissions it requires; a misconfigured query or bug cannot
-    access data outside the service's intended scope. Default privileges ensure future tables
-    created by Flyway automatically inherit the correct permissions for each role. To override a
-    service's role (e.g., to use `postgres` for administrative tasks), set the `DB_USER` and
-    `DB_PASSWORD` environment variables for that service in `docker-compose.yaml` or locally.
+    - Flyway continues running as the `postgres` superuser (required for schema DDL and migrations).
+      Each service role has only the permissions it requires; a misconfigured query or bug cannot
+      access data outside the service's intended scope. Default privileges ensure future tables
+      created by Flyway automatically inherit the correct permissions for each role. To override a
+      service's role (e.g., to use `postgres` for administrative tasks), set the `DB_USER` and
+      `DB_PASSWORD` environment variables for that service in `docker-compose.yaml` or locally.
 - **Changelog**: update `CHANGELOG.md` for any behaviour change in `data_ingestion` or the schema,
   following the existing Keep a Changelog / semver style already used in the file. Each release
   needs a `## <VERSION>` heading (for example `## 0.2.0`) that matches the version in
@@ -142,8 +142,8 @@ corresponding migrations under `flyway/init/` and keep consuming the same naming
   `country_name`/`airport_name` instead of a bare `name`, and `continent_id`/`country_id`/
   `airport_id` instead of a bare `id`. Prefer a short, descriptive, domain-specific name (e.g.
   `<entity>_name`, `<entity>_id`) over a bare generic word for any new table, column, or query
-  alias — this applies to Flyway DDL (see `flyway/AGENTS.md`) and to dbt model column aliases
-  (see `dbt/AGENTS.md`) alike, since a dbt `SELECT ... AS <alias>` ultimately has to match a
+  alias — this applies to Flyway DDL (see `flyway/AGENTS.md`) and to dbt model column aliases (see `dbt/AGENTS.md`)
+  alike, since a dbt `SELECT ... AS <alias>` ultimately has to match a
   column name Flyway already created. When in doubt, check the current PostgreSQL keyword list
   (https://www.postgresql.org/docs/current/sql-keywords-appendix.html) before picking a name.
 

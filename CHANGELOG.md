@@ -5,6 +5,12 @@ All changes to this project will be documented in this file.
 This format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 This project adheres to [semantic versioning](https://semver.org/).
 
+## 1.0.0
+
+- Final fixes and tweaks for Dockerfiles and subproject `pyproject.toml` dependencies.
+- More info added to all `AGENTS.md` and `README.md` files.
+- Added architecture SVG diagram and embedded in project-level `README.md`.
+
 ## 0.9.3
 
 - Add project-root level `pyproject.toml` file storing repo-wide tooling e.g. secrets scanning, pre-commit hooks (via
