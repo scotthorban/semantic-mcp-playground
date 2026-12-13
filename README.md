@@ -8,7 +8,7 @@ and exposes the gold layer through a FastMCP-based natural language query interf
 
 ### Architecture Overview
 
-![](img/semantic-mcp-playground_architecture_transparent.svg)
+![](img/semantic-mcp-playground_architecture.svg)
 
 ### Components
 
