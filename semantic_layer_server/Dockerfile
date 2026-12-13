@@ -5,6 +5,9 @@
 # copied into the slim runtime image below, so build tools and caches never ship in the final image.
 FROM python:3.14-slim AS builder
 
+# Install git for cloning git-based dependencies during uv sync
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+
 COPY --from=ghcr.io/astral-sh/uv:0.11.27 /uv /uvx /bin/
 
 ENV UV_PYTHON_DOWNLOADS=0 \

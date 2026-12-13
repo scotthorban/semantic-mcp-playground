@@ -424,7 +424,6 @@ name = "dagster-orchestration"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "common-py", extra = ["utils"] },
     { name = "dagster" },
     { name = "dagster-dbt" },
     { name = "dagster-postgres" },
@@ -441,6 +440,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "anybadge" },
+    { name = "common-py", extra = ["utils"] },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pyyaml" },
@@ -452,7 +452,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "common-py", extras = ["utils", "logger"], git = "https://github.com/scotthorban/common-py.git?rev=v0.5.2" },
     { name = "dagster", specifier = ">=1.9.9" },
     { name = "dagster-dbt", specifier = ">=0.25.9" },
     { name = "dagster-postgres", specifier = ">=0.25.9" },
@@ -469,6 +468,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "anybadge", specifier = ">=1.14.0" },
+    { name = "common-py", extras = ["utils"], git = "https://github.com/scotthorban/common-py.git?rev=v0.5.2" },
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-cov", specifier = ">=4.1.0" },
     { name = "pyyaml", specifier = ">=6.0.2" },
